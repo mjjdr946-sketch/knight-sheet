@@ -63,12 +63,44 @@ export default function FeuillePage() {
   const scelle = useCharacterStore((s) => s.character.scelle);
   const [cinematique, setCinematique] = useCinematique(); // prompt v11 §3 : réglages
   const deverrouiller = useCharacterStore((s) => s.deverrouiller);
+  const sceller = useCharacterStore((s) => s.sceller);
   const [modalDeverrouiller, setModalDeverrouiller] = useState(false);
+  const [modalSceller, setModalSceller] = useState(false);
   return (
     <main className="mx-auto max-w-md lg:max-w-2xl px-3 pb-24 pt-4">
       <h1 className="font-display mb-3 text-xl text-neon-cyan">
         Feuille {scelle && <span className="text-sm text-neon-gold">🔒 scellée</span>}
       </h1>
+      {/* it. 24 §1 : bouton SCELLER — sans lui, une fiche déverrouillée ne peut
+      plus jamais reverrouiller (trou signalé par NunnuN à la recette 22-bis).
+      Symétrique du déverrouillage : modale de confirmation custom. */}
+      {!scelle && !modalSceller && (
+        <button
+          type="button"
+          onClick={() => setModalSceller(true)}
+          className="mb-3 min-h-[48px] w-full rounded-lg border border-neon-gold/50 text-xs text-neon-gold active:bg-neon-gold/10"
+        >
+          🔒 Sceller la fiche
+        </button>
+      )}
+      {!scelle && modalSceller && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal>
+          <div className="w-full max-w-sm space-y-3 rounded-xl border border-zinc-700 bg-zinc-950 p-4">
+            <p className="font-display text-sm text-neon-gold">🔒 Sceller la fiche</p>
+            <p className="text-xs text-zinc-400">
+              La fiche passe en lecture seule d'édition — les achats restent possibles.
+            </p>
+            <button type="button" onClick={() => { sceller(); setModalSceller(false); }}
+              className="min-h-[48px] w-full rounded-lg border border-neon-gold/40 bg-neon-gold/10 text-xs font-bold text-neon-gold active:bg-neon-gold/20">
+              ✅ Confirmer le scellement
+            </button>
+            <button type="button" onClick={() => setModalSceller(false)}
+              className="min-h-[48px] w-full rounded-lg border border-zinc-700 text-xs text-zinc-300 active:bg-zinc-800">
+              Annuler
+            </button>
+          </div>
+        </div>
+      )}
       {scelle && !modalDeverrouiller && (
         <button
           type="button"

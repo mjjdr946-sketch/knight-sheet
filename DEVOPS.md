@@ -175,3 +175,26 @@ scellement en liste POSITIVE, remplacée par la liste INVERSE
 - `testerEspoir` — Combat — Test d’espoir → store → PUT via sync (jauges/PEs)
 - `tirerBlessureAgonie` — Combat — blessures → store → PUT via sync (conditions)
 - `utiliserHeroisme` — Header — Héroïsme → store → PUT via sync (jauges)
+
+## Correctif it. 24 §4 — réconciliation `classe ← metaArmor.modele`
+
+Les fiches créées avant le tranchage « la classe suit la méta-armure »
+(IT. 20 §1) portent une `classe` héritée de la fiche neutre (« paladin »
+par défaut) qui peut diverger de `metaArmor.modele` — symptomatique
+constatée par NunnuN : « PSION vs paladin » sur une fiche de test.
+
+**Exécution (par DevOps, après déploiement) :**
+
+```bash
+# 1. Dry-run : rapport sans écriture (toujours d'abord)
+node /opt/knight/scripts/reconcilier-classe.mjs
+
+# 2. Si fiches à corriger : application (backup .bak horodaté créé automatiquement)
+node /opt/knight/scripts/reconcilier-classe.mjs --apply
+```
+
+- **Idempotent** : le 2e passage ne modifie rien (0 à corriger).
+- **Source de vérité** : `metaArmor.modele` (la méta-armure équipée).
+- **Sécurité** : dry-run par défaut ; `--apply` est explicite ; backup
+  `.bak-<horodatage>` AVANT toute écriture ; les fiches sans metaArmor
+  ou avec un modele inconnu sont ignorées avec un avertissement.

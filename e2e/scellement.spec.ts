@@ -225,3 +225,46 @@ test('it. 20 §3 : cycle ouvrir/fermer du panneau adversaire — le contenu se r
   await page.getByRole('button', { name: 'Créer un adversaire' }).click();
   await expect(page.getByText('Adversaire', { exact: false }).first()).toBeVisible();
 });
+
+test('it. 24 §1 : déverrouiller → 🔒 Sceller → la fiche redevient scellée (reverrouillage possible)', async ({ page }) => {
+  // Trou signalé par NunnuN (recette 22-bis) : une fiche déverrouillée ne
+  // pouvait plus JAMAIS être reverrouillée. Le bouton « 🔒 Sceller » comble
+  // le trou — modale de confirmation symétrique du déverrouillage.
+  await page.goto('/quijoue');
+  await page.getByRole('button', { name: '+ Créer un nouveau compte' }).click();
+  await page.locator('input').first().fill(`e2e-scelleur-${Date.now()}`);
+  await page.getByRole('button', { name: 'Créer', exact: true }).click();
+  await page.waitForURL((u) => !u.pathname.startsWith('/quijoue'), { timeout: 60_000 });
+  await page.getByRole('button', { name: /Créer mon premier chevalier/ }).click();
+  await page.getByRole('button', { name: 'Démarrer la création' }).click();
+  await page.locator('input').first().click();
+  await page.locator('input').first().pressSequentially('Scelleur E2E');
+  for (let i = 0; i < 9; i++) {
+    await page.getByRole('button', { name: 'Étape suivante' }).click();
+  }
+  await page.getByRole('button', { name: /Sceller et jouer/ }).click();
+  await page.waitForURL((u) => u.pathname === '/', { timeout: 30_000 });
+
+  // Feuille scellée : bouton 🔓 Déverrouiller visible, PAS de bouton Sceller
+  await page.goto('/personnage/feuille');
+  await expect(page.getByText('🔒 scellée')).toBeVisible();
+  await expect(page.getByRole('button', { name: '🔒 Sceller la fiche' })).toHaveCount(0);
+
+  // Déverrouiller (modale custom) → la fiche devient éditable
+  await page.getByRole('button', { name: '🔓 Déverrouiller l\'édition' }).click();
+  await page.getByRole('button', { name: '✅ Confirmer le déverrouillage' }).click();
+  await expect(page.getByText('🔒 scellée')).toHaveCount(0);
+
+  // it. 24 §1 : le bouton 🔒 Sceller apparaît → reverrouillage possible
+  await page.getByRole('button', { name: '🔒 Sceller la fiche' }).click();
+  await page.getByRole('button', { name: '✅ Confirmer le scellement' }).click();
+  await expect(page.getByText('🔒 scellée')).toBeVisible();
+  await expect(page.getByRole('button', { name: '🔓 Déverrouiller l\'édition' })).toBeVisible();
+
+  // Persistance : la fiche serveur est scellée
+  await page.waitForTimeout(1500); // debounce sync 800 ms + marge
+  const comptes = await (await page.request.get('/api/comptes')).json() as { comptes: { id: string; nom: string }[] };
+  const compte = comptes.comptes.find((c) => c.nom.startsWith('e2e-scelleur-'));
+  const fiches = await (await page.request.get(`/api/chevaliers?accountId=${compte!.id}`)).json() as { fiches: { scelle: boolean }[] };
+  expect(fiches.fiches[0]!.scelle).toBe(true);
+});

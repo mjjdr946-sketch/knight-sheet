@@ -22,9 +22,14 @@ export async function middleware(req: NextRequest) {
   const token = req.cookies.get(COOKIE)?.value ?? '';
   const authentifie = token !== 'dev' && (await verifierTokenSession(token));
   if (!authentifie) {
-    // Sas obligatoire (prompt v6 §5)
+    // Sas obligatoire (prompt v6 §5). it. 24 §3 : les routes /api/* répondent
+    // 401 JSON — un client qui parse du JSON ne doit jamais recevoir le HTML
+    // de la page /login en 200 (redirect = fuite de cohérence d'API).
     const url = req.nextUrl;
     if (url.pathname === '/login' || url.pathname === '/api/login') return NextResponse.next();
+    if (url.pathname.startsWith('/api/')) {
+      return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+    }
     return NextResponse.redirect(new URL('/login', req.url));
   }
 
@@ -34,6 +39,10 @@ export async function middleware(req: NextRequest) {
   const url = req.nextUrl;
   const exemptees = ['/quijoue', '/api/comptes', '/api/login', '/api/logout'];
   if (!compteChoisi && !exemptees.some((e) => url.pathname.startsWith(e))) {
+    // it. 24 §3 : même règle 401 JSON pour la sélection de compte
+    if (url.pathname.startsWith('/api/')) {
+      return NextResponse.json({ error: 'account_required' }, { status: 401 });
+    }
     return NextResponse.redirect(new URL('/quijoue', req.url));
   }
   return NextResponse.next();

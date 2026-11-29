@@ -1182,6 +1182,7 @@ export const useCharacterStore = create<CharacterStore>()(
         set(recalcule({
           ...character,
           metaArmor: structuredClone(necro),
+          classe: 'necromancer', // it. 24 §4 : la classe suit la méta-armure (cohérence avec changerArmure)
           modules,
           overdrives: [], // les 4 OD libres « Plus fort que la chair » restent à répartir au MJ (p.21)
           ghostActif: false,
