@@ -505,3 +505,19 @@ Modifier des paliers de modules, effets d'OD restants, ambiance/son.
   catalogue (recherche par nom) ; pas de liste séparée dupliquée.
   🔶 E2E achat→équiper→Combat : à ajouter en itération suivante (le flux
   équiper existe via le catalogue, la fiche scellée bloque l'achat).
+
+- 🔶 **IT. 23 (v27) — refonte des pages : PENDING (contexte session épuisé)** :
+  §3 Combat : bouton « Porter les dégâts » explicite (l'application auto
+  existe via appliquerDegats l.107 du combat/page.tsx — la remplacer par le
+  bouton) + capacités d'armure (Shrine/Watchtower/Goliath/modes Psion) à
+  brancher sur les actions store existantes (payerMaintenanceShrine,
+  activerGoliath, activerTypeWarrior) + trait de combo distinct du base
+  (grisé). §4 Dés : tri par ASPECT puis trait alphabétique. §2 Feuille :
+  réorganisation (équipement possédé, Personnage replié, retrait
+  méta-armure/catalogue — la méta-armure va dans Équipement). §5
+  Équipement : filtres rareté + palier + changement méta-armure déplacé.
+  Ancres identifiées : combat/page.tsx l.107 (appliquerDegats auto), l.95
+  (watchtower), des/page.tsx (le select combo existe), feuille/page.tsx
+  (sections à réorganiser). 🔶 AVERTISSEMENT : ne pas faire ces patchs
+  en fin de session — les insertions JSX fragiles ont corrompu 2 fichiers
+  ce tour (restaurés).
