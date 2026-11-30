@@ -81,9 +81,12 @@ export default function AttributsPage() {
                 // IT. 21 §5 : liste déroulante — valeurs 1..plafond (l'aspect
                 // fixe le plafond des caractéristiques liées, p.110), coût =
                 // nouvelle valeur, débitée de la gloire dans le store.
+                // v27 §2 (recette S15) : la liste ne montre que actuel−1 / actuel /
+                // actuel+1 — la BAISSE ne propose que le niveau précédent, jamais
+                // les autres niveaux (la hausse garde ses 3 valeurs).
                 const actuel = character.traits[t.id] ?? 1;
                 const plafond = character.aspects[aspect.id] ?? 9;
-                const options = Array.from({ length: plafond }, (_, i) => i + 1);
+                const options = [actuel - 1, actuel, actuel + 1].filter((v) => v >= 1 && v <= plafond);
                 return (
                   <div key={t.id} className="rounded-lg bg-zinc-950 px-1 py-1">
                     <span className="block text-[10px] text-zinc-500">{t.nom}</span>
@@ -100,7 +103,7 @@ export default function AttributsPage() {
                     >
                       {options.map((v) => (
                         <option key={v} value={v}>
-                          {v}{v > actuel ? ` (${coutEvolutionTrait(v)} PG)` : ''}
+                          {v}{v > actuel ? ` (${coutEvolutionTrait(v)} PG)` : v < actuel ? ` (rembourse ${coutEvolutionTrait(actuel)} PG)` : ''}
                         </option>
                       ))}
                     </select>

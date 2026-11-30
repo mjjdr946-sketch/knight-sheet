@@ -6,10 +6,8 @@
  */
 import { useState } from 'react';
 import AttributsPage from '../attributs/page';
-import MetaArmurePage from '../meta-armure/page';
 import IdentitePage from '../identite/page';
 import Accordion from '../../../components/ui/Accordion';
-import CapacitesClasse from '../capacites-classe';
 import { useCharacterStore } from '@/store/characterStore';
 import { useCinematique } from '../../../components/ui/ResultatAnime';
 import { valeurChevalier, palierPuissance } from '@/engine/stats';
@@ -45,7 +43,7 @@ function XpWidget() {
           Ajouter des XP
         </button>
       </div>
-      <p className="mt-1 text-[11px] text-zinc-600">Paliers d'évolution : 150 / 200 / 250 PG (détails dans l'onglet Armure de la Méta-armure).</p>
+      <p className="mt-1 text-[11px] text-zinc-600">Paliers d'évolution : 150 / 200 / 250 PG (détails dans la section Méta-Armure de ⚔ Combat).</p>
       {journal.length > 0 && (
         <div className="mt-2 space-y-0.5">
           {journal.slice(-5).reverse().map((j, i) => (
@@ -66,6 +64,9 @@ export default function FeuillePage() {
   const sceller = useCharacterStore((s) => s.sceller);
   const [modalDeverrouiller, setModalDeverrouiller] = useState(false);
   const [modalSceller, setModalSceller] = useState(false);
+  const character = useCharacterStore((s) => s.character);
+  // v27 §2 (recette S13) : filtre par type des équipements possédés
+  const [filtreEquip, setFiltreEquip] = useState<'tous' | 'contact' | 'tir' | 'modules'>('tous');
   return (
     <main className="mx-auto max-w-md lg:max-w-2xl px-3 pb-24 pt-4">
       <h1 className="font-display mb-3 text-xl text-neon-cyan">
@@ -137,14 +138,45 @@ export default function FeuillePage() {
       </label>
       <XpWidget />
       <ValeurChevalier />
-      <CapacitesClasse />
-      {/* Chaque section existante est réutilisée telle quelle — repliées par défaut */}
+      {/* v27 §2 (recette S17) : les capacités quittent la Feuille — elles vivent en ⚔ Combat */}
+      {/* v27 §2 (recette S13) : équipements possédés — armes + modules installés,
+          avec filtre par type ; le catalogue à acheter reste en ⚒ Équipement. */}
       <div className="space-y-3">
-        <Accordion titre="Caractéristiques & dérivées" accent="cyan">
-          <AttributsPage />
+        <Accordion titre="Équipements possédés" compteur={character.armes.length + character.modules.length} accent="cyan">
+          <div className="space-y-2">
+            <div className="flex gap-1.5">
+              {(['tous', 'contact', 'tir', 'modules'] as const).map((f) => (
+                <button key={f} type="button" onClick={() => setFiltreEquip(f)}
+                  className={`min-h-[44px] flex-1 rounded-lg border px-2 text-xs ${filtreEquip === f ? 'border-neon-cyan bg-neon-cyan/10 text-neon-cyan' : 'border-zinc-700 text-zinc-400'}`}>
+                  {f === 'tous' ? 'Tous' : f === 'contact' ? 'Contact' : f === 'tir' ? 'Tir' : 'Modules'}
+                </button>
+              ))}
+            </div>
+            {character.armes.filter((a) => filtreEquip === 'tous' || filtreEquip === a.type).map((a) => (
+              <div key={a.id} className="flex items-center justify-between rounded-lg border border-zinc-800 bg-zinc-900/60 px-2.5 py-1.5">
+                <p className="text-xs text-white">{a.nom}</p>
+                <span className={`text-[10px] uppercase ${a.equipee ? 'text-neon-cyan' : 'text-zinc-500'}`}>{a.equipee ? 'équipée' : 'réserve'}</span>
+              </div>
+            ))}
+            {(filtreEquip === 'tous' || filtreEquip === 'modules') && character.modules.map((m) => (
+              <div key={m.id} className="flex items-center justify-between rounded-lg border border-zinc-800 bg-zinc-900/60 px-2.5 py-1.5">
+                <p className="text-xs text-white">{m.nom} {m.etat === 'actif' && <span className="text-neon-cyan">● actif</span>}</p>
+                <span className="text-[10px] text-zinc-500">{m.coutPE ? `${m.coutPE} PE` : 'sans énergie'}</span>
+              </div>
+            ))}
+          </div>
         </Accordion>
-        <Accordion titre="Méta-armure" accent="cyan">
-          <MetaArmurePage />
+      </div>
+      {/* v27 §2 (recette S16) : armure actuelle en LECTURE SEULE — le changement
+          de méta-armure vit en ⚒ Équipement (S23), plus aucun formulaire ici. */}
+      <p className="rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-2 text-xs text-zinc-400">
+        Armure portée : <b className="text-white uppercase">{character.metaArmor.modele}</b> · {character.metaArmor.paTotal} PA · {character.metaArmor.peTotal} PE · CdF {character.metaArmor.cdfTotal} — changer : ⚒ Équipement.
+      </p>
+      {/* v27 §2 (recette S14) : le bloc « Personnage » est replié EN BAS de page —
+          la logique interne (dropdowns, coûts p.108, baisse remboursement) est inchangée. */}
+      <div className="space-y-3">
+        <Accordion titre="Personnage" accent="cyan">
+          <AttributsPage />
         </Accordion>
         <Accordion titre="Identité — tarot, motivations, état" accent="gold">
           <IdentitePage />

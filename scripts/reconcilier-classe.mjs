@@ -36,14 +36,18 @@ if (!fs.existsSync(DB_PATH)) {
   process.exit(1);
 }
 
+const db = new Database(DB_PATH, { readonly: !APPLY });
+
 if (APPLY) {
-  // Backup AVANT toute écriture (un .bak par exécution)
+  // Backup AVANT toute écriture — via VACUUM INTO et non copyFileSync :
+  // une copie de fichier brut peut être INCOHÉRENTE en mode WAL (les
+  // transactions récentes vivent dans le -wal) ; VACUUM INTO produit une
+  // copie fusionnée, cohérente, en une seule transaction. Un .bak par
+  // exécution (horodatage = fichier neuf, VACUUM INTO refuse d'écraser).
   const bak = `${DB_PATH}.bak-${new Date().toISOString().replace(/[:.]/g, '-')}`;
-  fs.copyFileSync(DB_PATH, bak);
+  db.exec(`VACUUM INTO '${bak}'`);
   console.log(`[reconcilier-classe] backup : ${bak}`);
 }
-
-const db = new Database(DB_PATH, { readonly: !APPLY });
 const rows = db.prepare('SELECT id, nom, fiche_json FROM chevaliers').all();
 
 let coherentes = 0;

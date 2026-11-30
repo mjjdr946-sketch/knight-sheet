@@ -12,6 +12,7 @@ import { motion } from 'framer-motion';
 import Accordion from '../../../components/ui/Accordion';
 import PanneauAdversaire from '../panneau-adversaire';
 import PanneauEnvironnement from '../panneau-environnement';
+import CapacitesClasse from '../capacites-classe';
 import ResultatAnime, { useCinematique } from '../../../components/ui/ResultatAnime';
 import { useCharacterStore } from '@/store/characterStore';
 import { STYLES_COMBAT } from '../../../src/engine/combat';
@@ -19,8 +20,19 @@ import { seuilEffectif } from '../../../src/engine/pnj';
 import { computeAttack, desDegatsTouche, type PreparationAttaque } from '../../../src/engine/attaque';
 import { jetComplet, jetDegats, relanceExploit, touche, type JetComplet } from '../../../src/engine/dice';
 import { formaterProfil } from '../../../src/utils/format';
+import { LIBELLES_TRAITS, LIBELLES_ASPECTS, groupesTriParAspect } from '@/data/traits';
 import type { DamageResult } from '../../../src/engine/damage';
-import type { TraitId, Weapon } from '@/types/character';
+import type { TraitId, Weapon, SlotZone } from '@/types/character';
+
+/** Zones de slots (affichage v27 §3 — la partie Méta-Armure reste en Combat) */
+const ZONES: { id: SlotZone; nom: string }[] = [
+  { id: 'tete', nom: 'Tête' },
+  { id: 'torse', nom: 'Torse' },
+  { id: 'brasGauche', nom: 'Bras G' },
+  { id: 'brasDroit', nom: 'Bras D' },
+  { id: 'jambeGauche', nom: 'Jambe G' },
+  { id: 'jambeDroite', nom: 'Jambe D' },
+];
 
 export default function CombatPage() {
   const character = useCharacterStore((s) => s.character);
@@ -33,6 +45,13 @@ export default function CombatPage() {
   const resetCombat = useCharacterStore((s) => s.resetCombat);
   const tirerBlessureAgonie = useCharacterStore((s) => s.tirerBlessureAgonie);
   const depenserPEUsage = useCharacterStore((s) => s.depenserPEUsage);
+  // v27 §3 : capacités d'armure — actions store branchées sur Combat (S3/S4/S5)
+  const activerCapacite = useCharacterStore((s) => s.activerCapacite);
+  const payerMaintenanceShrine = useCharacterStore((s) => s.payerMaintenanceShrine);
+  const activerGoliath = useCharacterStore((s) => s.activerGoliath);
+  const activerModule = useCharacterStore((s) => s.activerModule);
+  const [goliathMetres, setGoliathMetres] = useState(0);
+  const [messageCapacite, setMessageCapacite] = useState('');
   // Session de combat : opposition mémorisée + historique (persistés)
   const opposition = useCharacterStore((s) => s.combatSession.opposition);
   const typeOpposition = useCharacterStore((s) => s.combatSession.typeOpposition);
@@ -65,12 +84,18 @@ export default function CombatPage() {
   const armesEquipees = character.armes.filter((a) => a.equipee);
   const [armeId, setArmeId] = useState<string | null>(null);
   const arme: Weapon | undefined = armesEquipees.find((a) => a.id === armeId) ?? armesEquipees[0];
+  // v27 §3 (recette S6/S7) : le trait de BASE est fixé par l'arme (Combat en
+  // contact, Tir à distance) — il est grisé dans le select de combo :
+  // un combo = 2 traits DISTINCTS (p.76-78 & 93-94).
+  const traitBase = arme?.type === 'distance' ? 'tir' : 'combat';
   const [sacrificeDes, setSacrificeDes] = useState(0);
   // Combo surchargé via les favoris (« combo:base+combo »)
   const [comboOverride, setComboOverride] = useState<TraitId | null>(null);
   const [jet, setJet] = useState<JetComplet | null>(null);
   const [prep, setPrep] = useState<PreparationAttaque | null>(null);
   const [degatsTouche, setDegatsTouche] = useState<number | null>(null);
+  // v27 §3 : les dégâts portés sont désactivés après application (pas de double frappe)
+  const [degatsPortes, setDegatsPortes] = useState(false);
   const [detailVisible, setDetailVisible] = useState(false);
 
   // RÈGLES: à compléter — l'opposition est la défense/réaction de L'ADVERSAIRE
@@ -104,7 +129,7 @@ export default function CombatPage() {
     const j = jetComplet(p.nbDes, p.reussitesAuto);
     setJet(j);
     setDegatsTouche(null);
-    if (!jetLibre) appliquerDegats(j, p, arme);
+    setDegatsPortes(false);
     journaliserJet({
       arme: arme.nom,
       des: j.des,
@@ -114,29 +139,40 @@ export default function CombatPage() {
       touche: !jetLibre && touche(j.total, seuilUtilise ?? 0),
       exploit: j.exploit,
       echecCritique: j.echecCritique,
-      degats: jetLibre ? undefined : degatsToucheRef(j, p, arme),
       libre: jetLibre,
     });
   };
 
-  /** Calcule les dégâts sans muter l'état (pour le journal) */
-  const degatsToucheRef = (j: JetComplet, p: PreparationAttaque, a: Weapon): number | undefined => {
-    if (!touche(j.total, seuilUtilise ?? 0)) return undefined;
-    const prof = desDegatsTouche(a, p);
-    const fixe = prof.fixe + (a.type === 'contact' ? character.traits.force : 0);
-    return jetDegats(prof.nombreDes, fixe).total;
-  };
+  // ─── v27 §3 : les dégâts ne sont PLUS appliqués automatiquement ────────
+  // Un jet de touche arme le bouton « Porter les dégâts » (recette S1) :
+  // le jet de dégâts/violence ne part qu'au clic (S2) — aucune jauge
+  // écrite avant (aucun fetch réseau avant le clic).
+  const degatsEnAttente = !jetLibre && jet !== null && prep !== null && arme !== undefined && touche(jet.total, seuilUtilise ?? 0) && !degatsPortes;
 
-  const appliquerDegats = (j: JetComplet, p: PreparationAttaque, a: Weapon) => {
-    if (touche(j.total, seuilUtilise ?? 0)) {
-      const prof = desDegatsTouche(a, p);
-      // annexe : la Force s'ajoute aux dégâts de contact (l'OD via computeAttack)
-      const fixe = prof.fixe + (a.type === 'contact' ? character.traits.force : 0);
-      const d = jetDegats(prof.nombreDes, fixe);
-      setDegatsTouche(d.total);
-      // application à l'adversaire si défini (violence optionnelle pour les bandes)
-      frapperAdversaire(d.total, violence > 0 ? { violence } : undefined);
-    }
+  /** S2 : clic « Porter les dégâts » — jet de dégâts de l'arme, application à
+   * la cible (frapperAdversaire : CdF → PA, tranches de 5 → PS) + journal. */
+  const porterDegats = () => {
+    if (!jet || !prep || !arme) return;
+    const prof = desDegatsTouche(arme, prep);
+    // annexe : la Force s'ajoute aux dégâts de contact (l'OD via computeAttack)
+    const fixe = prof.fixe + (arme.type === 'contact' ? character.traits.force : 0);
+    const d = jetDegats(prof.nombreDes, fixe);
+    setDegatsTouche(d.total);
+    setDegatsPortes(true);
+    // application à l'adversaire si défini (violence optionnelle pour les bandes)
+    frapperAdversaire(d.total, violence > 0 ? { violence } : undefined);
+    journaliserJet({
+      arme: `${arme.nom} — dégâts portés`,
+      des: d.des,
+      total: d.total,
+      seuil: 0,
+      masque: false,
+      touche: true,
+      exploit: false,
+      echecCritique: false,
+      degats: d.total,
+      libre: false,
+    });
   };
 
   const relancer = () => {
@@ -144,7 +180,7 @@ export default function CombatPage() {
     const j = relanceExploit(jet.des);
     setJet(j);
     setDegatsTouche(null);
-    appliquerDegats(j, prep, arme);
+    setDegatsPortes(false);
     journaliserJet({
       arme: `${arme.nom} (relance exploit)`,
       des: j.des,
@@ -184,6 +220,16 @@ export default function CombatPage() {
     const r = tirerBlessureAgonie(d1, d2);
     alert(r.mort ? `MORT (${r.nom})` : `Blessure : ${r.nom} — ${r.description}`);
   };
+
+  // v27 §3 (recette S3) : slots occupés par les modules ACTIFS — affichage
+  // « Méta-Armure » qui reste en Combat (agrégat d'affichage, pas de règle).
+  const slotsPris: Record<SlotZone, number> = { tete: 0, torse: 0, brasGauche: 0, brasDroit: 0, jambeGauche: 0, jambeDroite: 0 };
+  for (const mod of character.modules) {
+    if (mod.etat !== 'actif') continue;
+    for (const [zone, n] of Object.entries(mod.slots)) {
+      slotsPris[zone as SlotZone] += n ?? 0;
+    }
+  }
 
   return (
     <div className="space-y-5">
@@ -318,6 +364,30 @@ export default function CombatPage() {
         </div>
         )}
 
+        {/* v27 §3 (recette S6/S7) : choix du trait de combo — le trait de BASE
+            est grisé : un combo = 2 traits DISTINCTS (p.76-78 & 93-94). */}
+        {arme && (
+          <div className="mb-2 flex items-center gap-2">
+            <label htmlFor="combo-atq" className="text-xs text-zinc-400">Trait de combo</label>
+            <select
+              id="combo-atq"
+              value={comboOverride ?? 'force'}
+              onChange={(e) => setComboOverride(e.target.value as TraitId)}
+              className="min-h-[44px] flex-1 rounded-lg border border-zinc-700 bg-zinc-950 px-2 text-sm text-white"
+            >
+              {groupesTriParAspect().map((g) => (
+                <optgroup key={g.aspect} label={LIBELLES_ASPECTS[g.aspect]}>
+                  {g.traits.map((t) => (
+                    <option key={t} value={t} disabled={t === traitBase}>
+                      {LIBELLES_TRAITS[t]} ({character.traits[t]}){t === traitBase ? ' — base' : ''}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </div>
+        )}
+
         {/* Préparation affichée avant jet */}
         {arme && (
           <p className="mb-2 text-xs text-zinc-400">
@@ -389,9 +459,36 @@ export default function CombatPage() {
               </button>
             )}
 
+            {/* v27 §3 (recette S1/S2) : les dégâts ne partent PAS automatiquement —
+                le bouton « Porter les dégâts » déclenche le jet de dégâts/violence
+                et l'application à la cible (CdF → PA, tranches de 5 → PS).
+                Aucune jauge ni écriture réseau avant le clic. */}
+            {degatsEnAttente && (
+              <div className="space-y-2 rounded-lg border border-red-900/40 bg-zinc-950 p-2.5">
+                <div className="flex items-center gap-2">
+                  <label htmlFor="violence-portee" className="text-xs text-zinc-400">Violence (bandes)</label>
+                  <input
+                    id="violence-portee"
+                    type="number"
+                    min={0}
+                    value={violence || ''}
+                    onChange={(e) => setViolence(parseInt(e.target.value, 10) || 0)}
+                    className="min-h-[44px] w-16 rounded border border-zinc-700 bg-zinc-950 px-1 text-center text-white"
+                  />
+                  <span className="text-[11px] text-zinc-600">violence {formaterProfil(arme!.violence)} (p.89)</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={porterDegats}
+                  className="min-h-[48px] w-full rounded-lg bg-red-900/40 text-sm font-bold uppercase tracking-wider text-red-300 active:bg-red-900/60"
+                >
+                  Porter les dégâts
+                </button>
+              </div>
+            )}
             {degatsTouche !== null && (
               <div className="rounded-lg border border-neon-cyan/40 bg-zinc-950 p-2.5 text-center">
-                <p className="text-xs text-zinc-500">Dégâts infligés (à reporter au MJ)</p>
+                <p className="text-xs text-zinc-500">Dégâts portés (à reporter au MJ)</p>
                 <p className="text-3xl font-bold text-neon-cyan">{degatsTouche}</p>
                 <p className="mt-0.5 text-[11px] text-zinc-500">
                   {arme?.degats.nombre}D6+bonus{prep.desDegatsPile > 0 ? ` +${prep.desDegatsPile} (pilonnage)` : ''}
@@ -685,7 +782,93 @@ export default function CombatPage() {
             Replier → Guardian
           </button>
         </div>
-        <p className="mt-1 text-[11px] text-zinc-600">Détail des modules : onglet ⚒ Équipement.</p>
+        {/* ─── v27 §3 (recette S3) : capacités d'armure — la SEULE section
+             Méta-Armure qui reste en Combat (le catalogue d'achat reste en ⚒). */}
+        <div className="mt-3 space-y-2">
+          <h3 className="font-display text-xs uppercase tracking-widest text-neon-gold">Capacités d'armure</h3>
+          {character.metaArmor.capacites.map((cap) => (
+            <div key={cap.id} className={`rounded-lg border p-2 ${cap.active ? 'border-neon-cyan/50' : 'border-zinc-800'}`}>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs text-white">{cap.nom}</span>
+                <button
+                  type="button"
+                  onClick={() => activerCapacite(cap.id, !cap.active)}
+                  className={`min-h-[44px] rounded-lg px-2.5 text-[11px] ${cap.active ? 'bg-neon-cyan/15 text-neon-cyan' : 'border border-zinc-700 text-zinc-400'}`}
+                >
+                  {cap.active ? 'Désactiver' : 'Activer'}
+                </button>
+              </div>
+              <p className="text-[10px] text-zinc-500">{cap.coutPE} PE · {cap.duree}</p>
+              {/* Shrine : maintenance 1 PE / tour (FAQ p.455) */}
+              {cap.id === 'shrine' && cap.active && (
+                <button
+                  type="button"
+                  onClick={() => setMessageCapacite(payerMaintenanceShrine() ? 'Shrine maintenu (−1 PE)' : 'Pas assez de PE — maintenance impossible')}
+                  className="mt-1 min-h-[44px] w-full rounded-lg bg-neon-gold/15 text-[11px] text-neon-gold"
+                >
+                  Payer maintenance (1 PE / tour)
+                </button>
+              )}
+              {/* Goliath (Barbarian) : mètres gagnés, 2 PE/mètre (p.168) */}
+              {cap.id === 'goliath' && (
+                <div className="mt-1 flex items-center gap-2">
+                  <input
+                    type="number"
+                    min={0}
+                    max={5}
+                    value={goliathMetres || ''}
+                    onChange={(e) => setGoliathMetres(parseInt(e.target.value, 10) || 0)}
+                    placeholder="m"
+                    className="min-h-[44px] w-14 rounded border border-zinc-700 bg-zinc-950 px-1 text-center text-xs text-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setMessageCapacite(activerGoliath(goliathMetres).message)}
+                    className="min-h-[44px] flex-1 rounded-lg border border-neon-cyan/40 text-[11px] text-neon-cyan"
+                  >
+                    Goliath ({character.goliathMetres} m actif)
+                  </button>
+                </div>
+              )}
+            </div>
+          ))}
+          {messageCapacite && <p className="rounded-lg bg-zinc-950 p-2 text-[11px] text-zinc-300">{messageCapacite}</p>}
+        </div>
+
+        {/* v27 §3 (recette S3) : modes de classe — déplacés de la Feuille (S17).
+            Les capacités d'armure ne vivent PLUS sur la Feuille : elles sont ICI. */}
+        <div className="mt-3">
+          <CapacitesClasse />
+        </div>
+
+        {/* v27 §3 (recette S3) : la partie « Méta-Armure » (slots + modules
+            installés) reste visible — le catalogue d'achat reste en ⚒ Équipement. */}
+        <div className="mt-3 space-y-1.5">
+          <h3 className="font-display text-xs uppercase tracking-widest text-neon-gold">Modules installés</h3>
+          <div className="grid grid-cols-3 gap-1.5">
+            {ZONES.map((z) => (
+              <div key={z.id} className="rounded-lg border border-zinc-800 bg-zinc-900/60 p-1.5 text-center">
+                <p className="text-[10px] uppercase text-zinc-500">{z.nom}</p>
+                <p className="text-xs text-white">{slotsPris[z.id]}/{character.metaArmor.slots[z.id]}</p>
+              </div>
+            ))}
+          </div>
+          {character.modules.map((m) => (
+            <div key={m.id} className="flex items-center justify-between rounded-lg border border-zinc-800 bg-zinc-900/60 px-2.5 py-2">
+              <div>
+                <p className="text-xs text-white">{m.nom} {m.etat === 'actif' && <span className="text-neon-cyan">● actif</span>}</p>
+                <p className="text-[10px] text-zinc-500">{m.coutPE ? `${m.coutPE} PE` : 'sans énergie'} · {m.duree}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => activerModule(m.id, m.etat !== 'actif')}
+                className="min-h-[44px] rounded-lg bg-neon-cyan/15 px-2.5 text-[11px] text-neon-cyan active:bg-neon-cyan/25"
+              >
+                {m.etat === 'actif' ? 'Désactiver' : 'Activer'}
+              </button>
+            </div>
+          ))}
+        </div>
       </Accordion>
 
             {/* ─── Opposition (prompt v11 §2 : bouton, pas un onglet) ──────── */}

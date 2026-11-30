@@ -172,15 +172,30 @@ if [[ -n "$DOMAIN" && "$DOMAIN" != "localhost" && "$TLS_MODE" == "host" ]]; then
   echo "   HTTPS https://${DOMAIN}/login → ${hcode:-000}"
 
   # parcours authentifié de bout en bout À TRAVERS Caddy (cookie Secure inclus)
+  # FAUX POSITIF CORRIGÉ (v27) : le cookie du login seul ne contient PAS de
+  # compte choisi — le middleware redirige /personnage/combat vers /quijoue
+  # (307) et c'est le comportement VOULU. Le parcours complet exige l'étape
+  # « Qui joue ? » : POST /api/comptes (compte recette) avant le GET final.
   jar2="$(mktemp)"
   printf '{"password":"%s"}' "$PW" | curl -s "${R[@]}" -o /dev/null -c "$jar2" -X POST \
     -H 'Content-Type: application/json' --data-binary @- "https://${DOMAIN}/api/login"
   h2="$(curl -s "${R[@]}" -b "$jar2" -o /dev/null -w '%{http_code}' --max-time 15 "https://${DOMAIN}${CHECK_PATH}" || true)"
+  echo "   HTTPS ${CHECK_PATH} avec cookie sans compte → ${h2:-000} (attendu 3xx — /quijoue est voulu)"
+  case "${h2:-000}" in 3*|401|000) ;; *) echo "   ⚠️  ${CHECK_PATH} accessible avec un cookie sans compte (code $h2) — SÉCURITÉ";; esac
+  # sélection du compte : le premier de la liste publique (comptes recette « (test) »)
+  PREMIER_NOM="$(curl -s "${R[@]}" -b "$jar2" --max-time 15 "https://${DOMAIN}/api/comptes" | sed -n 's/.*"nom":"\([^"]*\)".*/\1/p' | head -1)"
+  if [[ -n "$PREMIER_NOM" ]]; then
+    printf '{"nom":"%s"}' "$PREMIER_NOM" | curl -s "${R[@]}" -b "$jar2" -c "$jar2" -o /dev/null -X POST \
+      -H 'Content-Type: application/json' --data-binary @- "https://${DOMAIN}/api/comptes"
+    h4="$(curl -s "${R[@]}" -b "$jar2" -o /dev/null -w '%{http_code}' --max-time 15 "https://${DOMAIN}${CHECK_PATH}" || true)"
+    echo "   HTTPS ${CHECK_PATH} avec cookie complet (compte « ${PREMIER_NOM} ») → ${h4:-000} (attendu 200)"
+    [[ "${h4:-000}" == "200" ]] || echo "   ⚠️  parcours HTTPS authentifié à vérifier (DNS, Caddy, cookie Secure)"
+  else
+    echo "   ⚠️  aucun compte récupéré via /api/comptes — vérifier le compte recette"
+  fi
   h3="$(curl -s "${R[@]}" -o /dev/null -w '%{http_code}' --max-time 15 "https://${DOMAIN}${CHECK_PATH}" || true)"
   rm -f "$jar2"
-  echo "   HTTPS ${CHECK_PATH} avec cookie → ${h2:-000} (attendu 200)"
   echo "   HTTPS ${CHECK_PATH} sans cookie → ${h3:-000} (attendu 3xx)"
-  [[ "${h2:-000}" == "200" ]] || echo "   ⚠️  parcours HTTPS authentifié à vérifier (DNS, Caddy, cookie Secure)"
   case "${h3:-000}" in 3*|401|000) ;; *) echo "   ⚠️  page protégée accessible sans cookie en HTTPS (code $h3) — SÉCURITÉ";; esac
 fi
 

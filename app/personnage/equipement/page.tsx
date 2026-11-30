@@ -11,7 +11,7 @@ import { useCharacterStore } from '@/store/characterStore';
 import { armesArsenal } from '../../../src/data/weapons';
 import { NOUVEL_ARSENAL_2038, ARMES_PRESTIGE, RELIQUES_ESPOIR, MODULES_PRESTIGE } from '../../../src/data/arsenal-2038';
 import { catalogueModules } from '../../../src/data/modules';
-import { META_ARMURES } from '../../../src/data/meta-armures';
+import { META_ARMURES, NOMS_ARMURES } from '../../../src/data/meta-armures';
 import { validerEquipement } from '@/engine/equipement';
 import type { Weapon, ArmorModule } from '@/types/character';
 
@@ -33,6 +33,11 @@ export default function EquipementPage() {
   const activerModule = useCharacterStore((s) => s.activerModule);
   const [recherche, setRecherche] = useState('');
   const [message, setMessage] = useState('');
+  // v27 §5 (recette S23) : le changement de méta-armure QUITTE la Feuille et
+  // vit ICI — avec sa modale de confirmation (règles p.129-131).
+  const changerArmure = useCharacterStore((s) => s.changerArmure);
+  const devenirNecromancer = useCharacterStore((s) => s.devenirNecromancer);
+  const [armureEnAttente, setArmureEnAttente] = useState<string | null>(null);
 
   // Catalogue complet : livre de base + 2038 + prestige (Table Ronde)
   const catalogueArmes: Weapon[] = useMemo(
@@ -45,11 +50,21 @@ export default function EquipementPage() {
 
   // IT. 22 §7 : filtre par CATÉGORIE des équipements achetés ET achetables
   const [categorieFiltre, setCategorieFiltre] = useState<'toutes' | 'contact' | 'tir'>('toutes');
+  // v27 §5 (recette S21) : filtre par RARETÉ (standard / avancé / rare / Table Ronde)
+  const [rareteFiltre, setRareteFiltre] = useState<'toutes' | 'standard' | 'avance' | 'rare' | 'prestige'>('toutes');
 
   const armesFiltrees = catalogueArmes
     .filter((a) => categorieFiltre === 'toutes' || a.type === categorieFiltre)
+    .filter((a) => {
+      const tableRonde = ARMES_PRESTIGE.some((p) => p.id === a.id);
+      if (rareteFiltre === 'toutes') return true;
+      if (rareteFiltre === 'prestige') return tableRonde;
+      return a.accessibilite === rareteFiltre;
+    })
     .filter((a) => filtre(`${a.nom} ${a.effets.join(' ')}`));
-  const modulesFiltres = catalogueModules.filter((m) => filtre(`${m.nom} ${m.categorie}`));
+  const modulesFiltres = catalogueModules
+    .filter((m) => (rareteFiltre === 'toutes' || rareteFiltre === 'standard' ? true : m.accessibilite === rareteFiltre))
+    .filter((m) => filtre(`${m.nom} ${m.categorie}`));
 
   const exec = (fn: () => { ok: boolean; message: string }) => setMessage(fn().message);
 
@@ -69,6 +84,22 @@ export default function EquipementPage() {
     </div>
   );
 
+  // v27 §5 (recette S21) : filtre par RARETÉ — standard / avancé / rare / Table Ronde.
+  const boutonsRarete = (
+    <div className="flex gap-1.5">
+      {(['toutes', 'standard', 'avance', 'rare', 'prestige'] as const).map((r) => (
+        <button
+          key={r}
+          type="button"
+          onClick={() => setRareteFiltre(r)}
+          className={`min-h-[44px] flex-1 rounded-lg border px-2 text-xs ${rareteFiltre === r ? 'border-amber-600 bg-amber-600/10 text-amber-400' : 'border-zinc-700 text-zinc-400'}`}
+        >
+          {r === 'toutes' ? 'Toutes' : r === 'standard' ? 'Standard' : r === 'avance' ? 'Avancé' : r === 'rare' ? 'Rare' : 'Table Ronde'}
+        </button>
+      ))}
+    </div>
+  );
+
   return (
     <div className="space-y-4">
       {/* PG disponibles + recherche */}
@@ -77,6 +108,10 @@ export default function EquipementPage() {
         <input value={recherche} onChange={(e) => setRecherche(e.target.value)} placeholder="Rechercher (nom ou effet)…"
           className="min-h-[44px] flex-1 rounded-lg border border-zinc-700 bg-zinc-950 px-2 text-sm text-white" />
       </div>
+      {/* v27 §5 : filtres type (contact/tir) + rareté — CORRECTIF : le filtre
+          catégorie de l'it. 22 §7 existait mais n'était JAMAIS rendu dans le JSX. */}
+      {boutonsFiltre}
+      {boutonsRarete}
       {/* Bandeau COLLANT : le retour d'action doit rester visible même quand la
           liste d'armes est défilée (le KO « clic = zéro feedback » venait aussi
           de là : le message était rendu au-dessus de la zone défilée). */}
@@ -108,11 +143,78 @@ export default function EquipementPage() {
             </div>
           ))}
           {character.modules.length === 0 && <p className="text-xs text-zinc-600">Aucun module installé — achète-en dans la section ci-dessous.</p>}
-          <p className="text-[11px] text-zinc-600">Changer de méta-armure : onglet ◈ Armure (modale de confirmation).</p>
+          <p className="text-[11px] text-zinc-600">Changer de méta-armure : section dédiée ci-dessous (modale de confirmation).</p>
         </div>
       </Accordion>
 
-      {/* ─── 2. Catalogue d'armes (prompt v17 §1) ──────────────────── */}
+      {/* ─── 1-bis. Changer de méta-armure (v27 §5, recette S23) ────────── */}
+      {/* Le changement QUITTE la Feuille et vit ICI — modale de confirmation
+          avec la liste PRÉCISE des resets (règles p.129-131). */}
+      <Accordion titre="Changer de méta-armure" accent="gold" sousTitre="changement rare, soumis au MJ (p.129-131)">
+        <div className="flex flex-wrap gap-1.5">
+          {NOMS_ARMURES.map((a) => (
+            <button
+              key={a.id}
+              type="button"
+              onClick={() => setArmureEnAttente(a.id)}
+              disabled={character.metaArmor.modele === a.id}
+              className={`min-h-[44px] rounded-lg border px-2.5 text-xs ${
+                character.metaArmor.modele === a.id ? 'border-neon-cyan text-neon-cyan' : 'border-zinc-700 text-zinc-300'
+              }`}
+            >
+              {a.nom}{character.metaArmor.modele === a.id ? ' (portée)' : ''}
+            </button>
+          ))}
+        </div>
+        <p className="mt-1 text-[11px] text-zinc-600">
+          Un changement remet à zéro : jauges max, OD de base, capacités actives, modules slotés (p.130).
+          PG cumulés, identité et armes de l'inventaire sont conservés.
+        </p>
+      </Accordion>
+
+      {/* ─── 1-ter. Transition Necromancer (annexe e) ──────────────────── */}
+      {/* Armure Sarcophage — transformation définitive (2038 p.21) : dotations
+          gratuites selon les PG, jamais deux fois. */}
+      {character.metaArmor.modele !== 'necromancer' && (
+        <button
+          type="button"
+          onClick={() => setMessage(devenirNecromancer().message)}
+          className="min-h-[48px] w-full rounded-lg border border-fuchsia-900/60 bg-fuchsia-950/30 text-xs font-semibold uppercase tracking-widest text-fuchsia-300 active:bg-fuchsia-900/40"
+        >
+          ☠ Devenir Necromancer — investir l'Armure Sarcophage (2038 p.21, irréversible)
+        </button>
+      )}
+
+      {/* Modale de confirmation du changement de méta-armure (S23) */}
+      {armureEnAttente && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal>
+          <div className="w-full max-w-sm space-y-3 rounded-xl border border-zinc-700 bg-zinc-950 p-4">
+            <p className="font-display text-sm text-neon-gold">Changer de méta-armure ?</p>
+            <p className="text-xs text-zinc-300">
+              L'armure actuelle devient <b className="text-white">{META_ARMURES[armureEnAttente]?.modele ?? armureEnAttente}</b>. Sera remis à zéro / recalculé :
+            </p>
+            <ul className="list-disc space-y-0.5 pl-4 text-[11px] text-zinc-500">
+              <li>Jauges max : PA {META_ARMURES[armureEnAttente]?.paTotal} · PE {META_ARMURES[armureEnAttente]?.peTotal}</li>
+              <li>Overdrives → OD de base de la nouvelle armure</li>
+              <li>Capacités spécifiques de l'ancienne armure — désactivées</li>
+              <li>Modules slotés — déséquipés (slots différents)</li>
+            </ul>
+            <p className="text-[11px] text-zinc-500">✓ Conservé : PG cumulés, identité, armes de l'inventaire.</p>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => setArmureEnAttente(null)}
+                className="min-h-[48px] rounded-lg border border-zinc-700 text-xs text-zinc-300 active:bg-zinc-800">
+                Annuler
+              </button>
+              <button type="button" onClick={() => { changerArmure(armureEnAttente); setArmureEnAttente(null); setMessage(`Méta-armure changée : ${META_ARMURES[armureEnAttente]?.modele ?? armureEnAttente}`); }}
+                className="min-h-[48px] rounded-lg bg-neon-gold/20 text-xs font-bold text-neon-gold active:bg-neon-gold/30">
+                Confirmer le changement
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ─── 2. Catalogue d'armes (prompt v17 §1) ─────────────────────── */}
       <Accordion titre="Catalogue d'armes" compteur={armesFiltrees.length} accent="cyan">
         <div className="space-y-1.5">
           {armesFiltrees.map((a) => {
@@ -134,10 +236,20 @@ export default function EquipementPage() {
                   </div>
                   <div className="flex flex-col gap-1">
                     {!possedee && (
-                      <button type="button" onClick={() => exec(() => acheterArmeCatalogue(a))}
-                        className="min-h-[44px] rounded-lg bg-neon-gold/15 px-2.5 text-[11px] font-bold text-neon-gold active:bg-neon-gold/25">
-                        Acheter {a.coutPG} PG
-                      </button>
+                      character.gloire >= a.coutPG ? (
+                        <button type="button" onClick={() => exec(() => acheterArmeCatalogue(a))}
+                          className="min-h-[44px] rounded-lg bg-neon-gold/15 px-2.5 text-[11px] font-bold text-neon-gold active:bg-neon-gold/25">
+                          Acheter {a.coutPG} PG
+                        </button>
+                      ) : (
+                        /* v27 §5 (recette S22) : objet interdit par le palier — visible,
+                           GRISÉ, avec la raison affichée (pas de bouton muet). */
+                        <button type="button" disabled
+                          title={`Il te manque ${a.coutPG - character.gloire} PG (palier requis ${a.coutPG} PG)`}
+                          className="min-h-[44px] rounded-lg border border-zinc-700 px-2.5 text-[11px] text-zinc-600 opacity-60">
+                          Palier : {a.coutPG} PG (manque {a.coutPG - character.gloire})
+                        </button>
+                      )
                     )}
                     {possedee && dejaEquipee && (
                       <button type="button" onClick={() => {
@@ -190,13 +302,23 @@ export default function EquipementPage() {
                   <p className="text-xs text-white">{m.nom} <Badge a={m.accessibilite} /></p>
                   <p className="text-[10px] text-zinc-500">{m.description.slice(0, 90)}…</p>
                 </div>
-                <button type="button" onClick={() => exec(() => acheterModuleCatalogue(m))}
-                  className="min-h-[44px] rounded-lg bg-neon-gold/15 px-2.5 text-[11px] font-bold text-neon-gold active:bg-neon-gold/25">
-                  Acheter {m.coutPG} PG
-                </button>
-              </div>
-            </div>
-          ))}
+                {character.gloire >= m.coutPG ? (
+                  <button type="button" onClick={() => exec(() => acheterModuleCatalogue(m))}
+                    className="min-h-[44px] rounded-lg bg-neon-gold/15 px-2.5 text-[11px] font-bold text-neon-gold active:bg-neon-gold/25">
+                    Acheter {m.coutPG} PG
+                  </button>
+                ) : (
+                  /* v27 §5 (recette S22) : module interdit par le palier — visible,
+                     GRISÉ, avec la raison affichée (pas de bouton muet). */
+                  <button type="button" disabled
+                    title={`Il te manque ${m.coutPG - character.gloire} PG (palier requis ${m.coutPG} PG)`}
+                    className="min-h-[44px] rounded-lg border border-zinc-700 px-2.5 text-[11px] text-zinc-600 opacity-60">
+                    Palier : {m.coutPG} PG (manque {m.coutPG - character.gloire})
+                  </button>
+                )}
+                </div>
+                </div>
+                ))}
         </div>
       </Accordion>
 

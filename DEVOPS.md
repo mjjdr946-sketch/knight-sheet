@@ -176,6 +176,19 @@ scellement en liste POSITIVE, remplacée par la liste INVERSE
 - `tirerBlessureAgonie` — Combat — blessures → store → PUT via sync (conditions)
 - `utiliserHeroisme` — Header — Héroïsme → store → PUT via sync (jauges)
 
+## Carte page → sections (v27 §6 — cohérence transverse)
+
+Après la refonte v27, chaque page porte ces sections :
+
+| Page | Sections |
+|---|---|
+| ⚔ Combat | Valeurs défensives (lecture seule) · Le {Classe} attaque (armes équipées, **trait de combo — base grisé**, opposition, jet, **bouton « Porter les dégâts »** — plus d'application auto) · Style de combat · Tour suivant + Héroïsme · Historique des jets · Encaissement · **Capacités d'armure** (Shrine/Watchtower/Goliath/modes Psion — la SEULE section Méta-Armure qui reste) · **Slots + modules installés** (catalogue d'achat ABSENT) · Opposition (panneau adversaire) · Reset combat |
+| 🎲 Dés | Selects Base/Combo — **tri : aspect (Chair, Bête, Machine, Dame, Masque) puis alphabétique dans chaque aspect** · base grisé dans la colonne Combo · difficulté · OD · jet · favoris · historique |
+| 📜 Feuille | Sceller/Déverrouiller · Cinématique · XP · Valeur du chevalier · **Équipements possédés (armes + modules, filtre par type)** · **Armure en LECTURE SEULE** (changement déplacé en ⚒) · Identité · **Personnage (accordéon replié en bas)** — plus de section Capacités, plus de Méta-armure/catalogue |
+| ⚒ Équipement | PG + recherche · **filtres type + rareté + palier** (objets interdits visibles, grisés, avec la raison) · Mon armure (modules installés) · **Changer de méta-armure (modale de confirmation — déplacé de la Feuille) · Devenir Necromancer (Sarcophage)** · Catalogue d'armes · Modules & améliorations · Reliques d'espoir · Modules de prestige |
+| 📖 Identité | Tarot, motivations, état, implants (inchangé) |
+| 🧙 Attributs | Matrice 5 aspects × 15 caractéristiques — **baisse limitée à actuel−1** (accordéon « Personnage » de la Feuille) |
+
 ## Correctif it. 24 §4 — réconciliation `classe ← metaArmor.modele`
 
 Les fiches créées avant le tranchage « la classe suit la méta-armure »

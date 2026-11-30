@@ -3,7 +3,7 @@
 /**
  * Page Équipement (ex-Matériel, renommée it. 9) — armes, modules, échanges à la volée.
  * Armes (modes, équipe/ranger), équipement de mission (nods utilisables,
- * grenades). Les modules restent sur l'onglet Méta-armure.
+ * grenades). Les modules sont gérés en ⚒ Équipement (v27 §5).
  */
 import { useState } from 'react';
 import WeaponCard from '../../../components/cards/WeaponCard';

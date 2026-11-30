@@ -10,9 +10,8 @@ import { useShake, activerGyroscope } from '../use-shake';
 import { lancerDes, compterReussites, estExploit, estEchecCritique } from '@/engine/dice';
 import { useCharacterStore } from '@/store/characterStore';
 import ResultatAnime, { useCinematique } from '../../../components/ui/ResultatAnime';
+import { LIBELLES_TRAITS, LIBELLES_ASPECTS, groupesTriParAspect, traitsTriParAspect } from '@/data/traits';
 import type { TraitId } from '@/types/character';
-
-const TRAITS: TraitId[] = ['deplacement', 'force', 'endurance', 'hargne', 'combat', 'instinct', 'tir', 'savoir', 'technique', 'aura', 'parole', 'sangfroid', 'discretion', 'dexterite', 'perception'];
 
 interface JetResultat {
   des: number[];
@@ -30,6 +29,40 @@ export default function DesPage() {
 
   const [base, setBase] = useState<TraitId>('combat');
   const [combo, setCombo] = useState<TraitId>('force');
+
+  // ─── v27 §4 (recette S9/S10) : selects triés par ASPECT puis alphabétique ──
+  // Recette S9 : ordre Chair, Bête, Machine, Dame, Masque (p.21-22), traits
+  // alphabétiques DANS chaque aspect — plus de tri alphabétique global.
+  // Recette S10 : le trait de BASE est grisé dans la colonne Combo (un combo =
+  // 2 traits DISTINCTS, p.76-78). Si le base devient le combo courant, on
+  // bascule le combo sur le premier trait disponible.
+  const changerBase = (t: TraitId) => {
+    setBase(t);
+    if (t === combo) {
+      const autre = traitsTriParAspect().find((x) => x !== t);
+      if (autre) setCombo(autre);
+    }
+  };
+
+  /** Select de traits (shared) : groupes par aspect, base grisé si demandé */
+  const selectTraits = (valeur: TraitId, opts: { estBase?: boolean; griserBase?: TraitId; ariaLabel?: string }) => (
+    <select
+      value={valeur}
+      onChange={(e) => opts.estBase ? changerBase(e.target.value as TraitId) : setCombo(e.target.value as TraitId)}
+      aria-label={opts.ariaLabel}
+      className="min-h-[48px] w-full rounded-lg border border-zinc-700 bg-zinc-950 px-2 text-sm text-white"
+    >
+      {groupesTriParAspect().map((g) => (
+        <optgroup key={g.aspect} label={LIBELLES_ASPECTS[g.aspect]}>
+          {g.traits.map((t) => (
+            <option key={t} value={t} disabled={opts.griserBase === t}>
+              {LIBELLES_TRAITS[t]} ({character.traits[t]}){opts.griserBase === t ? ' — base' : ''}
+            </option>
+          ))}
+        </optgroup>
+      ))}
+    </select>
+  );
   const [difficulte, setDifficulte] = useState(2);
   const [resultat, setResultat] = useState<JetResultat | null>(null);
   const [cinematique] = useCinematique();
@@ -77,15 +110,11 @@ export default function DesPage() {
       <div className="grid grid-cols-2 gap-2">
         <div>
           <label className="mb-1 block text-xs uppercase tracking-widest text-zinc-500">Base</label>
-          <select value={base} onChange={(e) => setBase(e.target.value as TraitId)} className="min-h-[48px] w-full rounded-lg border border-zinc-700 bg-zinc-950 px-2 text-sm text-white">
-            {TRAITS.map((t) => <option key={t} value={t}>{t} ({character.traits[t]})</option>)}
-          </select>
+          {selectTraits(base, { estBase: true, ariaLabel: 'Trait de base' })}
         </div>
         <div>
           <label className="mb-1 block text-xs uppercase tracking-widest text-zinc-500">Combo</label>
-          <select value={combo} onChange={(e) => setCombo(e.target.value as TraitId)} className="min-h-[48px] w-full rounded-lg border border-zinc-700 bg-zinc-950 px-2 text-sm text-white">
-            {TRAITS.map((t) => <option key={t} value={t}>{t} ({character.traits[t]})</option>)}
-          </select>
+          {selectTraits(combo, { griserBase: base, ariaLabel: 'Trait de combo' })}
         </div>
       </div>
 
