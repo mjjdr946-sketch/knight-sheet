@@ -102,7 +102,8 @@ test('IT. 22 §7 : XP → achat → Équiper → l’arme apparaît dans Combat 
   // avec gloire 0 (refus silencieux du test, pas du câblage).
   await page.goto('/quijoue');
   await page.getByRole('button', { name: '+ Créer un nouveau compte' }).click();
-  await page.locator('input').first().fill(`e2e-achat-${Date.now()}`);
+  const nomCompte = `e2e-achat-${Date.now()}`;
+  await page.locator('input').first().fill(nomCompte);
   await page.getByRole('button', { name: 'Créer', exact: true }).click();
   await page.waitForURL((u) => !u.pathname.startsWith('/quijoue'), { timeout: 60_000 });
   await page.getByRole('button', { name: /Créer mon premier chevalier/ }).click();
@@ -124,6 +125,21 @@ test('IT. 22 §7 : XP → achat → Équiper → l’arme apparaît dans Combat 
   await page.getByRole('button', { name: 'Ajouter des XP' }).click();
   // la gloire passe à 15 (les XP sont persistés via la sync)
   await page.getByText('15 PG').first().waitFor({ state: 'visible', timeout: 30_000 });
+  // ops : attendre que le PUT débouncé (800 ms) soit CONFIRMÉ par le serveur avant
+  // la navigation pleine page — sinon le timer meurt avec le document et l'achat
+  // tombe sur une fiche à 0 PG (KO « Acheter 15 PG introuvable », 2026-11-30).
+  await expect
+    .poll(
+      async () => {
+        const comptes = (await (await page.request.get('/api/comptes')).json()) as { comptes: { id: string; nom: string }[] };
+        const compte = comptes.comptes.find((c) => c.nom === nomCompte);
+        if (!compte) return -1;
+        const fiches = (await (await page.request.get(`/api/chevaliers?accountId=${compte.id}`)).json()) as { fiches: { gloire: number }[] };
+        return fiches.fiches[0]?.gloire ?? -1;
+      },
+      { timeout: 15_000, message: 'gloire 15 non confirmée par le serveur (sync perdue ?)' },
+    )
+    .toBe(15);
 
   // Équipement : acheter le Couteau de combat (15 PG) → gloire 0
   await page.goto('/personnage/equipement');
