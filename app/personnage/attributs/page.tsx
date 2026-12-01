@@ -74,7 +74,7 @@ export default function AttributsPage() {
                   .filter((v) => v >= 1 && v <= 9)
                   .map((v) => (
                     <option key={v} value={v}>
-                      {v} PG{v === character.aspects[aspect.id] ? '' : v > character.aspects[aspect.id] ? ` (coût ${coutEvolutionAspect(v)})` : ` (rembourse ${coutEvolutionAspect(character.aspects[aspect.id])})`}
+                      {v}{v === character.aspects[aspect.id] ? '' : v > character.aspects[aspect.id] ? ` (coût ${coutEvolutionAspect(v)} XP)` : ` (rembourse ${coutEvolutionAspect(character.aspects[aspect.id])} XP)`}
                     </option>
                   ))}
               </select>
@@ -106,7 +106,7 @@ export default function AttributsPage() {
                     >
                       {options.map((v) => (
                         <option key={v} value={v}>
-                          {v}{v > actuel ? ` (${coutEvolutionTrait(v)} PG)` : v < actuel ? ` (rembourse ${coutEvolutionTrait(actuel)} PG)` : ''}
+                          {v}{v > actuel ? ` (${coutEvolutionTrait(v)} XP)` : v < actuel ? ` (rembourse ${coutEvolutionTrait(actuel)} XP)` : ''}
                         </option>
                       ))}
                     </select>
@@ -155,7 +155,7 @@ export default function AttributsPage() {
                     ) : (
                       <button type="button" onClick={() => { const r = acheterOverdrive(t); if (!r.ok) setErreurProgression(r.message); }}
                         className="min-h-[44px] rounded-lg bg-neon-cyan/15 px-2 text-[11px] text-neon-cyan active:bg-neon-cyan/25">
-                        + OD niv {cible} ({cout} PG)
+                        + OD niv {cible} ({cout} PG — digest annexe Arsenal)
                       </button>
                     )}
                   </div>

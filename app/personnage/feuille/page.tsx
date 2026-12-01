@@ -65,7 +65,7 @@ function XpWidget() {
         <div className="mt-2 space-y-0.5">
           {journal.slice(-5).reverse().map((j, i) => (
             <p key={i} className="text-[11px] text-zinc-500">
-              {j.monnaie === 'xp' ? '+' : '+'}{j.points} {j.monnaie === 'xp' ? 'XP' : 'PG'}{j.paliers.length > 0 ? ` — palier ${j.paliers.join('/')} franchi` : ''} · {j.note}
+              {j.points >= 0 ? '+' : ''}{j.points} {j.monnaie === 'xp' ? 'XP' : 'PG'}{j.paliers.length > 0 ? ` — palier ${j.paliers.join('/')} franchi` : ''} · {j.note}
             </p>
           ))}
         </div>
