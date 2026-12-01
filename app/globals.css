@@ -223,3 +223,17 @@
 .safe-top { padding-top: max(0.25rem, env(safe-area-inset-top)); }
 html, body { height: 100%; }
 body { overscroll-behavior-y: none; }
+
+/* ---------- v28 bug 3 (QA) : conteneur GLOBALEMENT trop étroit en grand écran ----------
+   Toutes les pages (Feuille, Dés, Combat, Équipement, Atelier, Accueil) portent le
+   même plafond `max-w-md lg:max-w-2xl` (42rem = 672px, figé au-dessus de 1024px).
+   CORRECTION GLOBALE : une seule règle CSS lève le plafond au-delà de 1280px
+   (xl) — aucune retouche page par page ; le paddings restent locaux.
+   Sélecteur ciblé : les <main> qui portent lg:max-w-2xl dans leur classe. */
+@media (min-width: 1280px) {
+  main[class*='lg:max-w-2xl'] {
+    max-width: min(100%, 96rem); /* large, mais un plafond raisonnable garde la lisibilité */
+    padding-left: 2rem;
+    padding-right: 2rem;
+  }
+}

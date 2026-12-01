@@ -573,6 +573,18 @@ export const useCharacterStore = create<CharacterStore>()(
           overdrives: nouvelle.overdrivesDeBase.map((o) => ({ trait: o.trait, niveau: o.niveau, origine: 'base' })),
           ghostActif: false, // capacités spécifiques désactivées (p.152)
           goliathMetres: 0, // Goliath reset (p.168)
+          // v28 bug 2 (QA) : le header affichait `jauges.pa.current` STALE (ancienne
+          // armure) contre `derived.pa.max` de la NOUVELLE — jauges PA/PE/CdF jamais
+          // à jour. Le changement est une intermission à Camelot : recharge
+          // intégrale sur les totaux de la NOUVELLE armure (p.130 ; la modale le
+          // promet déjà : « Jauges max — remis à zéro / recalculé »). PS/Espoir
+          // dépendent des traits, pas de l'armure : conservés.
+          jauges: {
+            ...character.jauges,
+            pa: { current: nouvelle.paTotal },
+            pe: { current: nouvelle.peTotal },
+            cdf: { current: nouvelle.cdfTotal },
+          },
         }));
         poserTheme(nouvelle.modele);
       },
