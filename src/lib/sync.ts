@@ -219,6 +219,9 @@ export function normaliserFiche(fiche: Record<string, unknown>): Record<string, 
   complete.gloire = fiche.gloire ?? 0;
   complete.niveau = fiche.niveau ?? 1;
   complete.scelle = fiche.scelle ?? false;
+  // E8 (v28) : fiche partielle du serveur — l'expérience (XP) est défensive,
+  // jamais undefined (les fiches de test PUT à 3 champs ne doivent pas crasher)
+  complete.experience = fiche.experience ?? 0;
   return complete;
 }
 

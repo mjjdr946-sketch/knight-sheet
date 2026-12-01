@@ -15,7 +15,8 @@ import { odDuType, coutTypeWarrior, coutImpulsion, coutGhost, coutLongbow, profi
 import { STYLE_CONDITION_ID, getStyle, styleVersCondition } from '../engine/combat';
 import { appliquerBlessure, suiteAgonie } from '../engine/blessures';
 import { appliquerTestEspoir, depenserHeroisme, type ResultatHeroisme, type UsageHeroisme } from '../engine/heroisme';
-import { parseCoutPE, validerEquipement, validerSlotage } from '../engine/equipement';
+import { parseCoutPE, validerEquipement, validerSlotage, raisonRefusAchat } from '../engine/equipement';
+import { COUTS_OD, palierOdRequis } from '../engine/overdrives';
 import { personnageExemple } from '../data/character';
 import { MODULES_INTERDITS_PALADIN, catalogueModules } from '../data/modules';
 import { META_ARMURES } from '../data/meta-armures';
@@ -294,7 +295,14 @@ interface CharacterStore {
   remplacerPersonnage: (character: Character) => void;
   sceller: () => void;
   deverrouiller: () => void;
-  ajouterXP: (points: number, note?: string) => number[];
+  /** E8 : ajoute des XP (progression — aspects 5×, traits 2×, p.108). Ne touche PAS la gloire. */
+  ajouterXP: (points: number, note?: string) => void;
+  /** E8 : ajoute des PG (équipement — armes/modules/OD, MJ). Paliers 150/200/250 détectés ici. */
+  ajouterPG: (points: number, note?: string) => number[];
+  /** E7 : achat d'Overdrive — niveau par niveau (jamais de saut), coûts du digest
+   * (niv 1 = 10, 2 = 30, 3 = 50 rare, 4 = 70 rare, 5 = 100 rare — digest annexe
+   * Arsenal, l.855 ; accès rare = 300 PG cumulés au-delà du niveau 2, l.595). */
+  acheterOverdrive: (trait: TraitId) => { ok: boolean; message: string };
   /** Capacités de classe (prompt v10 §1) : débit PE + application via le moteur */
   activerTypeWarrior: (typeId: string, enConflit: boolean) => { ok: boolean; message: string };
   basculerGhost: (enConflit: boolean) => { ok: boolean; message: string };
@@ -406,18 +414,23 @@ export const useCharacterStore = create<CharacterStore>()(
         return id;
       },
 
-      /** Achat catalogue (prompt v17 §2) : PG disponibles → débit → inventaire → sync serveur */
+      /** Achat catalogue (prompt v17 §2) : PG disponibles → débit → inventaire → sync serveur.
+       * v28 E7 : les paliers d'accessibilité (digest l.595) s'appliquent aussi ici —
+       * avancé = 100 PG cumulés, rare = 300. */
       acheterArmeCatalogue: (modele) => {
         const { character } = get();
-        if (character.gloire < modele.coutPG) return { ok: false, message: `Il te manque ${modele.coutPG - character.gloire} PG (p.414)` };
+        const palier = raisonRefusAchat(character, modele.coutPG, modele.accessibilite);
+        if (palier) return { ok: false, message: palier };
         const instance: Character['armes'][number] = { ...structuredClone(modele), id: `${modele.id}-${Date.now()}`, equipee: false };
         set(recalcule({ ...character, gloire: character.gloire - modele.coutPG, armes: [...character.armes, instance] }));
         return { ok: true, message: `${modele.nom} achetée (−${modele.coutPG} PG)` };
       },
-      /** Achat module catalogue : débit + installation automatique sur slots libres (p.428) */
+      /** Achat module catalogue : débit + installation automatique sur slots libres (p.428).
+       * v28 E7 : mêmes paliers d'accessibilité que les armes (digest l.595). */
       acheterModuleCatalogue: (modele) => {
         const { character } = get();
-        if (character.gloire < modele.coutPG) return { ok: false, message: `Il te manque ${modele.coutPG - character.gloire} PG (p.428)` };
+        const palier = raisonRefusAchat(character, modele.coutPG, modele.accessibilite);
+        if (palier) return { ok: false, message: palier };
         // réservation des slots : vérifier la place sur chaque zone demandée
         const occupe: Record<string, number> = {};
         for (const m of character.modules) for (const [zone, n] of Object.entries(m.slots)) occupe[zone] = (occupe[zone] ?? 0) + n;
@@ -503,8 +516,9 @@ export const useCharacterStore = create<CharacterStore>()(
       },
 
 
-      // IT. 21 §5 : progression par PG — le coût d'une caractéristique est SA
-      // NOUVELLE valeur, le plafond est fixé par l'aspect parent (p.110).
+      // E8 (v28) : la progression se paie en XP (experience — jauge dédiée),
+      // PLUS en PG : la gloire reste la monnaie de l'ÉQUIPEMENT.
+      // RÈGLES p.108 : montée de trait = 2 × score visé ; d'aspect = 5 × score visé.
       monterTrait: (trait, valeur) => {
         const { character } = get();
         const actuel = character.traits[trait] ?? 1;
@@ -512,10 +526,10 @@ export const useCharacterStore = create<CharacterStore>()(
         const plafond = plafondTrait(trait, character.aspects);
         if (valeur > plafond) return { ok: false, message: `Plafond de l'aspect atteint (${plafond})` };
         const cout = coutEvolutionTrait(valeur); // RÈGLES p.108 : 2 × score visé
-        if (character.gloire < cout) return { ok: false, message: `Il te manque ${cout - character.gloire} PG` };
-        const jour = [...(character.xpJournal ?? []), { quand: new Date().toISOString(), points: -cout, note: `Montée de ${trait} → ${valeur}`, paliers: [] }];
-        set(recalcule({ ...character, traits: { ...character.traits, [trait]: valeur }, gloire: character.gloire - cout, xpJournal: jour }));
-        return { ok: true, message: `${trait} monté à ${valeur} (−${cout} PG)` };
+        if ((character.experience ?? 0) < cout) return { ok: false, message: `Il te manque ${cout - (character.experience ?? 0)} XP (p.108)` };
+        const jour = [...(character.xpJournal ?? []), { quand: new Date().toISOString(), points: -cout, note: `Montée de ${trait} → ${valeur}`, paliers: [], monnaie: 'xp' as const }];
+        set(recalcule({ ...character, traits: { ...character.traits, [trait]: valeur }, experience: (character.experience ?? 0) - cout, xpJournal: jour }));
+        return { ok: true, message: `${trait} monté à ${valeur} (−${cout} XP)` };
       },
       monterAspect: (aspect, valeur) => {
         const { character } = get();
@@ -524,10 +538,10 @@ export const useCharacterStore = create<CharacterStore>()(
         if (valeur > actuel + 1) return { ok: false, message: 'La valeur ne monte que d\'un cran' };
         if (valeur > 9) return { ok: false, message: 'Plafond PJ : 9 (p.110)' };
         const cout = coutEvolutionAspect(valeur); // RÈGLES p.108 : 5 × score visé
-        if (character.gloire < cout) return { ok: false, message: `Il te manque ${cout - character.gloire} PG` };
-        const jour = [...(character.xpJournal ?? []), { quand: new Date().toISOString(), points: -cout, note: `Montée de l'aspect ${aspect} → ${valeur}`, paliers: [] }];
-        set(recalcule({ ...character, aspects: { ...character.aspects, [aspect]: valeur }, gloire: character.gloire - cout, xpJournal: jour }));
-        return { ok: true, message: `Aspect ${aspect} monté à ${valeur} (−${cout} PG)` };
+        if ((character.experience ?? 0) < cout) return { ok: false, message: `Il te manque ${cout - (character.experience ?? 0)} XP (p.108)` };
+        const jour = [...(character.xpJournal ?? []), { quand: new Date().toISOString(), points: -cout, note: `Montée de l'aspect ${aspect} → ${valeur}`, paliers: [], monnaie: 'xp' as const }];
+        set(recalcule({ ...character, aspects: { ...character.aspects, [aspect]: valeur }, experience: (character.experience ?? 0) - cout, xpJournal: jour }));
+        return { ok: true, message: `Aspect ${aspect} monté à ${valeur} (−${cout} XP)` };
       },
 
       // IT. 22 §4 : diminution + REMBOURSEMENT (symétrie p.108 — le remboursement
@@ -542,9 +556,9 @@ export const useCharacterStore = create<CharacterStore>()(
         const traitTropHaut = traitsLies.find((tid) => (character.traits[tid] ?? 1) > valeur);
         if (traitTropHaut) return { ok: false, message: `Une caractéristique liée dépasse ${valeur} — diminue-la d'abord` };
         const remboursement = coutEvolutionAspect(actuel);
-        const jour = [...(character.xpJournal ?? []), { quand: new Date().toISOString(), points: remboursement, note: `Baisse de l'aspect ${aspect} → ${valeur} (remboursement)`, paliers: [] }];
-        set(recalcule({ ...character, aspects: { ...character.aspects, [aspect]: valeur }, gloire: character.gloire + remboursement, xpJournal: jour }));
-        return { ok: true, message: `Aspect remis à ${valeur} (+${remboursement} PG)` };
+        const jour = [...(character.xpJournal ?? []), { quand: new Date().toISOString(), points: remboursement, note: `Baisse de l'aspect ${aspect} → ${valeur} (remboursement)`, paliers: [], monnaie: 'xp' as const }];
+        set(recalcule({ ...character, aspects: { ...character.aspects, [aspect]: valeur }, experience: (character.experience ?? 0) + remboursement, xpJournal: jour }));
+        return { ok: true, message: `Aspect remis à ${valeur} (+${remboursement} XP)` };
       },
       baisserTrait: (trait: TraitId, valeur: number) => {
         const { character } = get();
@@ -552,9 +566,9 @@ export const useCharacterStore = create<CharacterStore>()(
         if (valeur !== actuel - 1) return { ok: false, message: 'Seule la valeur directement inférieure est possible' };
         if (valeur < 1) return { ok: false, message: 'Minimum : 1' };
         const remboursement = coutEvolutionTrait(actuel);
-        const jour = [...(character.xpJournal ?? []), { quand: new Date().toISOString(), points: remboursement, note: `Baisse de ${trait} → ${valeur} (remboursement)`, paliers: [] }];
-        set(recalcule({ ...character, traits: { ...character.traits, [trait]: valeur }, gloire: character.gloire + remboursement, xpJournal: jour }));
-        return { ok: true, message: `${trait} remis à ${valeur} (+${remboursement} PG)` };
+        const jour = [...(character.xpJournal ?? []), { quand: new Date().toISOString(), points: remboursement, note: `Baisse de ${trait} → ${valeur} (remboursement)`, paliers: [], monnaie: 'xp' as const }];
+        set(recalcule({ ...character, traits: { ...character.traits, [trait]: valeur }, experience: (character.experience ?? 0) + remboursement, xpJournal: jour }));
+        return { ok: true, message: `${trait} remis à ${valeur} (+${remboursement} XP)` };
       },
       changerArmure: (modele) => {
         // scellement (bug 2) : édition de feuille bloquée
@@ -1051,10 +1065,30 @@ export const useCharacterStore = create<CharacterStore>()(
       deverrouiller: () => {
         set(recalcule({ ...get().character, scelle: false }));
       },
-      /** XP (prompt v8) : gloire += points, journal, détection des paliers 150/200/250 */
+      /**
+       * E8 (v28) : ajouterXP alimente la jauge XP (expérience — PROGRESSION :
+       * aspects 5×, traits 2×, p.108). Ne touche JAMAIS la gloire (PG = équipement).
+       */
       ajouterXP: (points, note = '') => {
-        const character = get().character;
-        const gloireAvant = character.gloire;
+        useCharacterStore.setState((s) => ({
+          character: {
+            ...s.character,
+            experience: (s.character.experience ?? 0) + points,
+            xpJournal: [
+              ...(s.character.xpJournal ?? []),
+              { quand: new Date().toISOString(), points, note, paliers: [], monnaie: 'xp' as const },
+            ],
+          },
+          derived: computeDerived({ ...s.character, experience: (s.character.experience ?? 0) + points }),
+        }));
+      },
+      /**
+       * E8 (v28) : ajouterPG alimente la gloire (PG — ÉQUIPEMENT : armes,
+       * modules, Overdrives). Les paliers d'évolution 150/200/250 (réclamations
+       * d'armure, p.140) restent détectés ICI (ce sont des seuils de PG).
+       */
+      ajouterPG: (points, note = '') => {
+        const gloireAvant = get().character.gloire;
         const gloire = gloireAvant + points;
         const paliers = [150, 200, 250].filter((seuil) => gloireAvant < seuil && gloire >= seuil);
         useCharacterStore.setState((s) => ({
@@ -1063,12 +1097,40 @@ export const useCharacterStore = create<CharacterStore>()(
             gloire,
             xpJournal: [
               ...(s.character.xpJournal ?? []),
-              { quand: new Date().toISOString(), points, note, paliers },
+              { quand: new Date().toISOString(), points, note, paliers, monnaie: 'pg' as const },
             ],
           },
           derived: computeDerived({ ...s.character, gloire }),
         }));
         return paliers;
+      },
+      /**
+       * E7 (v28) : achat d'Overdrive — RÈGLES digest annexe Arsenal (l.855, l.595) :
+       * niveau par niveau (les niveaux précédents sont requis — JAMAIS de saut),
+       * coûts niv 1 = 10, 2 = 30, 3 = 50 (rare), 4 = 70 (rare), 5 = 100 (rare) PG ;
+       * au-delà du niveau 2, accès rare = 300 PG cumulés. La monnaie est la
+       * GLOIRE (les OD sont des modules d'armure — « les PG restent pour
+       * l'équipement », v28 E8).
+       */
+      acheterOverdrive: (trait) => {
+        const { character } = get();
+        // niveau actuel du trait — TOUTES origines confondues (base, achat, type-warrior)
+        const actuel = character.overdrives.filter((o) => o.trait === trait).reduce((max, o) => Math.max(max, o.niveau), 0);
+        const cible = actuel + 1; // niveau par niveau, jamais de saut
+        if (cible > 5) return { ok: false, message: 'Niveau max : 5 (digest annexe Arsenal)' };
+        const cout = COUTS_OD[cible]!; // source unique — digest annexe Arsenal (l.855)
+        if (palierOdRequis(cible) > character.gloire) {
+          return { ok: false, message: `Palier rare : 300 PG cumulés requis (digest annexe Arsenal, l.595)` };
+        }
+        if (character.gloire < cout) return { ok: false, message: `Il te manque ${cout - character.gloire} PG (niv ${cible} = ${cout} PG)` };
+        const jour = [...(character.xpJournal ?? []), { quand: new Date().toISOString(), points: -cout, note: `Overdrive ${trait} niv ${cible}`, paliers: [], monnaie: 'pg' as const }];
+        set(recalcule({
+          ...character,
+          gloire: character.gloire - cout,
+          overdrives: [...character.overdrives, { trait, niveau: cible, origine: 'achat' }],
+          xpJournal: jour,
+        }));
+        return { ok: true, message: `Overdrive ${trait} niv ${cible} (−${cout} PG)` };
       },
       /** WARRIOR — Types (p.136) : 1 OD dans les 3 traits de l'aspect, HORS limite de 5 */
       activerTypeWarrior: (typeId, enConflit) => {

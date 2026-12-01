@@ -118,3 +118,45 @@ export function validerSlotage(character: Character, arme: Weapon, bras: 'brasGa
   }
   return { ok: true };
 }
+
+// ─── v28 E7 : paliers d'accessibilité (digest l.595) ─────────────────────────
+// Les armes ET modules sont classés : standard (0 PG cumulés), avancé (100 PG
+// cumulés — chevalier à part entière), rare (300 PG cumulés — champion). Le
+// prestige (Table Ronde) suit le palier de puissance ≥ 500 PG (digest PARTIE 7).
+// v28 : ces paliers s'appliquent AUSSI aux achats — un objet est grisé si le
+// palier OU le PG du prix est insuffisant.
+
+/** Palier de puissance (PG cumulés) requis par l'accessibilité */
+export function palierRequis(accessibilite?: string): number {
+  if (accessibilite === 'avance') return 100;
+  if (accessibilite === 'rare') return 300;
+  if (accessibilite === 'prestige') return 500;
+  return 0;
+}
+
+/** Nom lisible du palier pour le message de refus */
+export function nomPalier(accessibilite?: string): string {
+  if (accessibilite === 'avance') return 'avancé (chevalier, 100 PG cumulés)';
+  if (accessibilite === 'rare') return 'rare (champion, 300 PG cumulés)';
+  if (accessibilite === 'prestige') return 'Table Ronde (500 PG cumulés)';
+  return 'standard';
+}
+
+/**
+ * Refus d'achat complet : palier d'accessibilité OU prix insuffisant.
+ * Retourne null si l'achat est permis — sinon la raison affichée (bouton gris).
+ */
+export function raisonRefusAchat(
+  character: Pick<Character, 'gloire'>,
+  coutPG: number,
+  accessibilite?: string,
+): string | null {
+  const palier = palierRequis(accessibilite);
+  if (character.gloire < palier) {
+    return `Palier ${nomPalier(accessibilite)} — ${palier} PG cumulés requis (digest l.595)`;
+  }
+  if (character.gloire < coutPG) {
+    return `Il te manque ${coutPG - character.gloire} PG (p.414)`;
+  }
+  return null;
+}

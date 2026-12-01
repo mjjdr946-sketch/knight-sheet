@@ -12,7 +12,7 @@ import { armesArsenal } from '../../../src/data/weapons';
 import { NOUVEL_ARSENAL_2038, ARMES_PRESTIGE, RELIQUES_ESPOIR, MODULES_PRESTIGE } from '../../../src/data/arsenal-2038';
 import { catalogueModules } from '../../../src/data/modules';
 import { META_ARMURES, NOMS_ARMURES } from '../../../src/data/meta-armures';
-import { validerEquipement } from '@/engine/equipement';
+import { validerEquipement, raisonRefusAchat } from '@/engine/equipement';
 import type { Weapon, ArmorModule } from '@/types/character';
 
 /** Badge d'accessibilité (prompt v17 §3) */
@@ -236,18 +236,18 @@ export default function EquipementPage() {
                   </div>
                   <div className="flex flex-col gap-1">
                     {!possedee && (
-                      character.gloire >= a.coutPG ? (
+                      raisonRefusAchat(character, a.coutPG, a.accessibilite) === null ? (
                         <button type="button" onClick={() => exec(() => acheterArmeCatalogue(a))}
                           className="min-h-[44px] rounded-lg bg-neon-gold/15 px-2.5 text-[11px] font-bold text-neon-gold active:bg-neon-gold/25">
                           Acheter {a.coutPG} PG
                         </button>
                       ) : (
-                        /* v27 §5 (recette S22) : objet interdit par le palier — visible,
-                           GRISÉ, avec la raison affichée (pas de bouton muet). */
-                        <button type="button" disabled
-                          title={`Il te manque ${a.coutPG - character.gloire} PG (palier requis ${a.coutPG} PG)`}
+                        /* v28 E7 : objet interdit par le PALIER (avancé = 100 PG
+                           cumulés, rare = 300) OU le prix — visible, GRISÉ, avec
+                           la raison affichée (pas de bouton muet). */
+                        <button type="button" disabled title={raisonRefusAchat(character, a.coutPG, a.accessibilite) ?? ''}
                           className="min-h-[44px] rounded-lg border border-zinc-700 px-2.5 text-[11px] text-zinc-600 opacity-60">
-                          Palier : {a.coutPG} PG (manque {a.coutPG - character.gloire})
+                          {a.coutPG} PG — {raisonRefusAchat(character, a.coutPG, a.accessibilite)}
                         </button>
                       )
                     )}
@@ -302,18 +302,17 @@ export default function EquipementPage() {
                   <p className="text-xs text-white">{m.nom} <Badge a={m.accessibilite} /></p>
                   <p className="text-[10px] text-zinc-500">{m.description.slice(0, 90)}…</p>
                 </div>
-                {character.gloire >= m.coutPG ? (
+                {raisonRefusAchat(character, m.coutPG, m.accessibilite) === null ? (
                   <button type="button" onClick={() => exec(() => acheterModuleCatalogue(m))}
                     className="min-h-[44px] rounded-lg bg-neon-gold/15 px-2.5 text-[11px] font-bold text-neon-gold active:bg-neon-gold/25">
                     Acheter {m.coutPG} PG
                   </button>
                 ) : (
-                  /* v27 §5 (recette S22) : module interdit par le palier — visible,
+                  /* v28 E7 : module interdit par le PALIER OU le prix — visible,
                      GRISÉ, avec la raison affichée (pas de bouton muet). */
-                  <button type="button" disabled
-                    title={`Il te manque ${m.coutPG - character.gloire} PG (palier requis ${m.coutPG} PG)`}
+                  <button type="button" disabled title={raisonRefusAchat(character, m.coutPG, m.accessibilite) ?? ''}
                     className="min-h-[44px] rounded-lg border border-zinc-700 px-2.5 text-[11px] text-zinc-600 opacity-60">
-                    Palier : {m.coutPG} PG (manque {m.coutPG - character.gloire})
+                    {m.coutPG} PG — {raisonRefusAchat(character, m.coutPG, m.accessibilite)}
                   </button>
                 )}
                 </div>

@@ -85,15 +85,16 @@ describe('§2 — désélection d’arme à l’étape Arsenal', () => {
   });
 });
 
-describe('§5 — progression PG (monterTrait / monterAspect)', () => {
-  it('monterTrait : coût = nouvelle valeur, débit gloire, journal, plafond aspect', () => {
-    const scellee = { ...structuredClone(personnageExemple), id: 'principal', gloire: 10, xpJournal: [] };
+describe('§5 — progression XP (monterTrait / monterAspect) — E8 v28', () => {
+  it('monterTrait : coût = 2 × score visé, débit XP (plus gloire), journal, plafond aspect', () => {
+    const scellee = { ...structuredClone(personnageExemple), id: 'principal', experience: 10, gloire: 500, xpJournal: [] };
     useCharacterStore.setState({ character: scellee } as never);
     // personnageExemple : Force 3, Chair 4 → plafond du trait Force = 4 ;
-    // RÈGLES p.108 : monter Force 3 → 4 coûte 2 × 4 = 8
+    // RÈGLES p.108 : monter Force 3 → 4 coûte 2 × 4 = 8 — payé en XP (E8)
     const r = store().monterTrait('force', 4);
     expect(r.ok).toBe(true);
-    expect(store().character.gloire).toBe(2); // 10 − 8
+    expect(store().character.experience).toBe(2); // 10 − 8
+    expect(store().character.gloire).toBe(500); // la gloire (équipement) INTACTE
     expect(store().character.traits['force']).toBe(4);
     expect(store().character.xpJournal?.length).toBeGreaterThan(0);
     // plafond : Chair = 4 → monter Force à 5 → refus
@@ -102,13 +103,13 @@ describe('§5 — progression PG (monterTrait / monterAspect)', () => {
     expect(r5.message).toContain('Plafond');
   });
 
-  it('monterAspect : un cran maximum, coût = nouvelle valeur, plafond 9', () => {
-    const scellee = { ...structuredClone(personnageExemple), id: 'principal', gloire: 30, xpJournal: [] };
+  it('monterAspect : un cran maximum, coût = 5 × score visé, payé en XP', () => {
+    const scellee = { ...structuredClone(personnageExemple), id: 'principal', experience: 30, gloire: 500, xpJournal: [] };
     useCharacterStore.setState({ character: scellee } as never);
     // Chair = 4 → seule cible : 5, coût 5 × 5 = 25
     const r = store().monterAspect('chair', 5);
     expect(r.ok).toBe(true);
-    expect(store().character.gloire).toBe(5);
+    expect(store().character.experience).toBe(5);
     expect(store().character.aspects['chair']).toBe(5);
     // +2 d'un coup → refus
     const r2 = store().monterAspect('chair', 7);
@@ -116,12 +117,12 @@ describe('§5 — progression PG (monterTrait / monterAspect)', () => {
     expect(r2.message).toContain('cran');
   });
 
-  it('gloire insuffisante → refus avec message chiffré', () => {
-    const scellee = { ...structuredClone(personnageExemple), id: 'principal', gloire: 1, xpJournal: [] };
+  it('XP insuffisante → refus avec message chiffré (la gloire ne paie PLUS la progression)', () => {
+    const scellee = { ...structuredClone(personnageExemple), id: 'principal', experience: 1, gloire: 500, xpJournal: [] };
     useCharacterStore.setState({ character: scellee } as never);
     const r = store().monterTrait('force', 4);
     expect(r.ok).toBe(false);
-    expect(r.message).toContain('Il te manque'); // coûte 4, gloire 1
+    expect(r.message).toContain('XP'); // coûte 8, XP 1 — même avec 500 PG
   });
 
   it('garde de source — Attributs en listes déroulantes branchées au store', () => {

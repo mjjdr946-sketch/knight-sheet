@@ -58,15 +58,23 @@ describe('§1 — classe mise à jour à l\u2019étape 7 (méta-armure)', () => 
 });
 
 describe('§2 — XP/évolutions persistent sur une fiche scellée', () => {
-  it('ajouterXP sur fiche scellée → gloire + journal mis à jour (palier déclenché)', () => {
-    const scellee = { ...structuredClone(personnageExemple), id: 'principal', nom: 'Seraphine', scelle: true, gloire: 140, xpJournal: [] };
+  it('ajouterPG sur fiche scellée → gloire + journal mis à jour (palier déclenché)', () => {
+    const scellee = { ...structuredClone(personnageExemple), id: 'principal', nom: 'Seraphine', scelle: true, gloire: 140, experience: 0, xpJournal: [] };
     useCharacterStore.setState({ character: scellee } as never);
-    // +10 PG → franchit le palier 150
-    const paliers = store().ajouterXP(10, 'session');
+    // +10 PG → franchit le palier 150 (paliers = seuils de PG, v28 E8)
+    const paliers = store().ajouterPG(10, 'session');
     expect(store().character.gloire).toBe(150);
     expect(store().character.xpJournal?.length ?? 0).toBeGreaterThan(0);
     expect(paliers.length).toBeGreaterThan(0); // palier 150 déclenché
-    // editionBloquee ne bloque PAS les XP (action de jeu)
+    // editionBloquee ne bloque PAS les PG (action de jeu)
+  });
+
+  it('ajouterXP sur fiche scellée → XP + journal (NE touche PAS la gloire)', () => {
+    const scellee = { ...structuredClone(personnageExemple), id: 'principal', nom: 'Seraphine', scelle: true, gloire: 140, experience: 0, xpJournal: [] };
+    useCharacterStore.setState({ character: scellee } as never);
+    store().ajouterXP(30, 'session');
+    expect(store().character.experience).toBe(30);
+    expect(store().character.gloire).toBe(140); // gloire intacte — XP ≠ PG
   });
 
   it('gloire/xpJournal/niveau/overdrives SONT des champs de jeu (garde inversée it. 21)', () => {

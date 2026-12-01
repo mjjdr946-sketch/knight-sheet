@@ -12,43 +12,60 @@ import { useCharacterStore } from '@/store/characterStore';
 import { useCinematique } from '../../../components/ui/ResultatAnime';
 import { valeurChevalier, palierPuissance } from '@/engine/stats';
 
-/** Widget XP (prompt v8 livrable 5) : ajouter des points, journal, paliers franchis = réclamations */
+/** Widget XP/PG (v28 E8) : DEUX monnaies — XP (progression, p.108) et PG
+ * (équipement) ; journal étiqueté par monnaie ; paliers 150/200/250 = PG. */
 function XpWidget() {
-  const scelle = useCharacterStore((s) => s.character.scelle);
-  const deverrouiller = useCharacterStore((s) => s.deverrouiller);
-  const [modalDeverrouiller, setModalDeverrouiller] = useState(false);
   const gloire = useCharacterStore((s) => s.character.gloire);
+  const experience = useCharacterStore((s) => s.character.experience);
+  const ajouterXP = useCharacterStore((s) => s.ajouterXP);
+  const ajouterPG = useCharacterStore((s) => s.ajouterPG);
   const journalRef = useCharacterStore((s) => s.character.xpJournal); // selector STABLE (zustand v5 : pas de ?? [] dans le selector)
   const journal = journalRef ?? [];
-  const ajouterXP = useCharacterStore((s) => s.ajouterXP);
   const [pts, setPts] = useState(10);
 
-  const ajouter = () => {
-    const paliers = ajouterXP(pts, 'session');
+  const ajouterXp = () => {
+    ajouterXP(pts, 'session');
+    alert(`+${pts} XP de progression (aspects 5×, traits 2× — p.108)`);
+  };
+
+  const ajouterPg = () => {
+    const paliers = ajouterPG(pts, 'session');
     if (paliers.length > 0) {
-      alert(`Palier franchi : ${paliers.join(', ')} PG — évolution réclamable dans Méta-armure !`);
+      alert(`Palier franchi : ${paliers.join(', ')} PG — évolution réclamable dans la section Méta-Armure (⚔ Combat) !`);
     } else {
-      alert(`+${pts} PG de gloire (total ${gloire + pts})`);
+      alert(`+${pts} PG d'équipement (total ${gloire + pts})`);
     }
   };
 
   return (
     <div className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-3">
-      <p className="text-xs uppercase tracking-widest text-zinc-500">Points de gloire (XP)</p>
-      <p className="text-2xl font-bold text-neon-gold">{gloire} PG</p>
+      <p className="text-xs uppercase tracking-widest text-zinc-500">Progression & équipement</p>
+      <div className="mt-1 grid grid-cols-2 gap-2">
+        <div className="rounded-lg border border-neon-cyan/30 bg-zinc-950 px-2 py-1.5">
+          <p className="text-[11px] uppercase text-zinc-500">XP (progression)</p>
+          <p className="text-xl font-bold text-neon-cyan">{experience ?? 0} XP</p>
+        </div>
+        <div className="rounded-lg border border-neon-gold/30 bg-zinc-950 px-2 py-1.5">
+          <p className="text-[11px] uppercase text-zinc-500">PG (équipement)</p>
+          <p className="text-xl font-bold text-neon-gold">{gloire} PG</p>
+        </div>
+      </div>
       <div className="mt-2 flex gap-2">
         <input type="number" min={1} value={pts} onChange={(e) => setPts(Number(e.target.value) || 0)}
-          className="min-h-[48px] w-24 rounded-lg border border-zinc-700 bg-zinc-950 px-2 text-sm text-white" />
-        <button type="button" onClick={ajouter} className="min-h-[48px] flex-1 rounded-lg bg-neon-gold/20 text-sm font-bold text-neon-gold active:bg-neon-gold/30">
-          Ajouter des XP
+          className="min-h-[48px] w-20 rounded-lg border border-zinc-700 bg-zinc-950 px-2 text-sm text-white" />
+        <button type="button" onClick={ajouterXp} className="min-h-[48px] flex-1 rounded-lg bg-neon-cyan/20 text-sm font-bold text-neon-cyan active:bg-neon-cyan/30">
+          + XP
+        </button>
+        <button type="button" onClick={ajouterPg} className="min-h-[48px] flex-1 rounded-lg bg-neon-gold/20 text-sm font-bold text-neon-gold active:bg-neon-gold/30">
+          + PG
         </button>
       </div>
-      <p className="mt-1 text-[11px] text-zinc-600">Paliers d'évolution : 150 / 200 / 250 PG (détails dans la section Méta-Armure de ⚔ Combat).</p>
+      <p className="mt-1 text-[11px] text-zinc-600">Traits : 2 × score visé · Aspects : 5 × score visé (p.108) · Paliers d'évolution : 150 / 200 / 250 PG.</p>
       {journal.length > 0 && (
         <div className="mt-2 space-y-0.5">
           {journal.slice(-5).reverse().map((j, i) => (
             <p key={i} className="text-[11px] text-zinc-500">
-              +{j.points} PG{j.paliers.length > 0 ? ` — palier ${j.paliers.join('/')} franchi` : ''} · {j.note}
+              {j.monnaie === 'xp' ? '+' : '+'}{j.points} {j.monnaie === 'xp' ? 'XP' : 'PG'}{j.paliers.length > 0 ? ` — palier ${j.paliers.join('/')} franchi` : ''} · {j.note}
             </p>
           ))}
         </div>

@@ -10,6 +10,8 @@ import { useState } from 'react';
 import { useCharacterStore } from '@/store/characterStore';
 import Accordion from '../../../components/ui/Accordion';
 import { coutEvolutionAspect, coutEvolutionTrait } from '../../../src/engine/stats';
+import { LIBELLES_TRAITS, LIBELLES_ASPECTS, groupesTriParAspect } from '@/data/traits';
+import { COUTS_OD, raisonRefusOverdrive, niveauOdActuel } from '../../../src/engine/overdrives';
 import type { AspectId, TraitId } from '@/types/character';
 
 const ASPECTS: { id: AspectId; nom: string; traits: { id: TraitId; nom: string }[] }[] = [
@@ -34,6 +36,7 @@ export default function AttributsPage() {
   const monterAspect = useCharacterStore((s) => s.monterAspect);
   const baisserTrait = useCharacterStore((s) => s.baisserTrait);
   const baisserAspect = useCharacterStore((s) => s.baisserAspect);
+  const acheterOverdrive = useCharacterStore((s) => s.acheterOverdrive);
   const [erreurProgression, setErreurProgression] = useState('');
   const derived = useCharacterStore((s) => s.derived);
   const setChoixDerive = useCharacterStore((s) => s.setChoixDerive);
@@ -118,6 +121,49 @@ export default function AttributsPage() {
             {erreurProgression}
           </p>
         )}
+      </section>
+
+      {/* ─── v28 E7 : Overdrives achetables — niveau par niveau (jamais de
+           saut), coûts du digest annexe Arsenal (niv 1 = 10, 2 = 30, 3 = 50
+           rare, 4 = 70 rare, 5 = 100 rare ; accès rare = 300 PG cumulés) ── */}
+      <section className="space-y-2">
+        <h2 className="font-display text-xs uppercase tracking-widest text-zinc-500">
+          Overdrives (armure) — {character.overdrives.reduce((t, o) => t + o.niveau, 0)} niveaux
+        </h2>
+        <p className="text-xs text-zinc-600">
+          Niveau par niveau, jamais de saut · monnaie PG · niv 3+ = palier rare (300 PG cumulés — digest annexe Arsenal)
+        </p>
+        {groupesTriParAspect().map((g) => (
+          <div key={g.aspect} className="rounded-xl border border-zinc-800 bg-zinc-900/70 p-2">
+            <span className="font-display text-sm text-neon-gold">{LIBELLES_ASPECTS[g.aspect]}</span>
+            <div className="mt-1 space-y-1">
+              {g.traits.map((t) => {
+                const niveau = niveauOdActuel(character.overdrives, t);
+                const cible = niveau + 1;
+                const cout = cible <= 5 ? COUTS_OD[cible]! : 0;
+                const refus = raisonRefusOverdrive(character.gloire, character.overdrives, t);
+                return (
+                  <div key={t} className="flex items-center justify-between rounded-lg bg-zinc-950 px-2 py-1">
+                    <span className="text-xs text-white">
+                      {LIBELLES_TRAITS[t]} <span className="text-zinc-500">OD {niveau}/5</span>
+                    </span>
+                    {refus ? (
+                      <button type="button" disabled title={refus}
+                        className="min-h-[44px] rounded-lg border border-zinc-700 px-2 text-[11px] text-zinc-600 opacity-60">
+                        {cible > 5 ? 'Max 5' : `Niv ${cible} — ${cout} PG`}
+                      </button>
+                    ) : (
+                      <button type="button" onClick={() => { const r = acheterOverdrive(t); if (!r.ok) setErreurProgression(r.message); }}
+                        className="min-h-[44px] rounded-lg bg-neon-cyan/15 px-2 text-[11px] text-neon-cyan active:bg-neon-cyan/25">
+                        + OD niv {cible} ({cout} PG)
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </section>
 
       {/* ─── Valeurs dérivées : choix de la caractéristique (replié) ── */}

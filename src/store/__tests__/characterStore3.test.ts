@@ -92,13 +92,22 @@ describe('Slots de personnages — prompt v6 §2', () => {
 import { META_ARMURES } from '../../data/meta-armures';
 
 describe('v8 : XP / scellement / Goliath store', () => {
-  it('ajouterXP cumule la gloire et détecte les paliers 150/200/250', () => {
+  it('ajouterPG cumule la gloire et détecte les paliers 150/200/250 (E8 : paliers = PG)', () => {
     const s = useCharacterStore.getState();
     s.remplacerPersonnage({ ...s.character, gloire: 140 });
-    const paliers = useCharacterStore.getState().ajouterXP(20, 'test');
+    const paliers = useCharacterStore.getState().ajouterPG(20, 'test');
     expect(paliers).toEqual([150]);
     expect(useCharacterStore.getState().character.gloire).toBe(160);
     expect(useCharacterStore.getState().character.xpJournal?.[0]?.paliers).toEqual([150]);
+    useCharacterStore.getState().deverrouiller();
+  });
+
+  it('ajouterXP alimente la jauge XP sans toucher la gloire (E8 : XP ≠ PG)', () => {
+    const s = useCharacterStore.getState();
+    s.remplacerPersonnage({ ...s.character, gloire: 100, experience: 0 });
+    useCharacterStore.getState().ajouterXP(25, 'test');
+    expect(useCharacterStore.getState().character.experience).toBe(25);
+    expect(useCharacterStore.getState().character.gloire).toBe(100);
     useCharacterStore.getState().deverrouiller();
   });
 

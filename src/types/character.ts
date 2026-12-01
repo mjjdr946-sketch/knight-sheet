@@ -281,8 +281,10 @@ export interface Character {
   sectionId?: string;
   /** Barbarian mode Goliath : mètres gagnés (0 = inactif, max 6/8/10 selon évolution) */
   goliathMetres?: number;
-  /** Journal des XP — paliers franchis = réclamations d'évolutions (prompt v8) */
-  xpJournal?: { quand: string; points: number; note: string; paliers: number[] }[];
+  /** Journal des XP — paliers franchis = réclamations d'évolutions (prompt v8) ;
+   * E8 : monnaie distinguée 'xp' (progression) / 'pg' (équipement) — les
+   * entrées héritées sans monnaie sont des PG (historique d'avant la split). */
+  xpJournal?: { quand: string; points: number; note: string; paliers: number[]; monnaie?: 'xp' | 'pg' }[];
   /** Jauges — score actuel uniquement ; le max vient du moteur */
   jauges: {
     ps: Gauge;
