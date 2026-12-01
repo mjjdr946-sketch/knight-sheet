@@ -52,12 +52,22 @@ export function enMain(character: Character, arme: Weapon): boolean {
   return arme.equipee === true || arme.slotee !== undefined;
 }
 
-function estDeuxMains(arme: Weapon): boolean {
+/** v28 E5 : helpers exportés — sous-catégories d'armes (listes déroulantes UI) */
+export function estDeuxMains(arme: Weapon): boolean {
   return arme.effets.includes('Deux mains');
 }
 
-function estLourd(arme: Weapon): boolean {
+export function estLourd(arme: Weapon): boolean {
   return arme.effets.includes('Lourd');
+}
+
+/** v28 E5 : sous-catégorie d'une arme — grenades > 2 mains > distance > 1 main
+ * (base du filtre en liste déroulante ; recette E5). */
+export function sousCategorieArme(arme: Weapon): 'grenade' | 'deux-mains' | 'distance' | 'une-main' {
+  if (arme.nom.toLowerCase().includes('grenade') || arme.effets.some((e) => e.toLowerCase().includes('grenade'))) return 'grenade';
+  if (estDeuxMains(arme)) return 'deux-mains';
+  if (arme.type === 'distance') return 'distance';
+  return 'une-main';
 }
 
 /**

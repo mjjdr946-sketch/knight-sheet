@@ -12,8 +12,8 @@ import { armesArsenal } from '../../../src/data/weapons';
 import { NOUVEL_ARSENAL_2038, ARMES_PRESTIGE, RELIQUES_ESPOIR, MODULES_PRESTIGE } from '../../../src/data/arsenal-2038';
 import { catalogueModules } from '../../../src/data/modules';
 import { META_ARMURES, NOMS_ARMURES } from '../../../src/data/meta-armures';
-import { validerEquipement, raisonRefusAchat } from '@/engine/equipement';
-import type { Weapon, ArmorModule } from '@/types/character';
+import { validerEquipement, raisonRefusAchat, sousCategorieArme } from '@/engine/equipement';
+import type { Weapon, ArmorModule, ModuleCategory } from '@/types/character';
 
 /** Badge d'accessibilité (prompt v17 §3) */
 function Badge({ a, prestige }: { a: 'standard' | 'avance' | 'rare'; prestige?: boolean }) {
@@ -40,8 +40,10 @@ export default function EquipementPage() {
   const [armureEnAttente, setArmureEnAttente] = useState<string | null>(null);
 
   // Catalogue complet : livre de base + 2038 + prestige (Table Ronde)
+  // v28 E5 : TRI ALPHABÉTIQUE (plus l'ordre du fichier de données)
   const catalogueArmes: Weapon[] = useMemo(
-    () => [...armesArsenal, ...NOUVEL_ARSENAL_2038, ...ARMES_PRESTIGE],
+    () => [...armesArsenal, ...NOUVEL_ARSENAL_2038, ...ARMES_PRESTIGE]
+      .sort((x, y) => x.nom.localeCompare(y.nom, 'fr')),
     [],
   );
   const possedees = useMemo(() => new Set(character.armes.map((a) => a.nom)), [character.armes]);
@@ -50,11 +52,20 @@ export default function EquipementPage() {
 
   // IT. 22 §7 : filtre par CATÉGORIE des équipements achetés ET achetables
   const [categorieFiltre, setCategorieFiltre] = useState<'toutes' | 'contact' | 'tir'>('toutes');
-  // v27 §5 (recette S21) : filtre par RARETÉ (standard / avancé / rare / Table Ronde)
+  // v28 E5 : sous-catégories en LISTE DÉROULANTE (armes : 1 main / 2 mains /
+  // distance / grenades ; modules : catégories du digest p.130)
+  const [sousCategorie, setSousCategorie] = useState<'toutes' | 'une-main' | 'deux-mains' | 'distance' | 'grenade'>('toutes');
+  const [categorieModule, setCategorieModule] = useState<ModuleCategory | 'toutes'>('toutes');
+  // v28 E5 : modale de description AGRANDIE et lisible (clic sur un objet)
+  const [objetConsulte, setObjetConsulte] = useState<{ titre: string; description: string } | null>(null);
+  // v28 E5 : filtre par RARETÉ (standard / avancé / rare / Table Ronde)
   const [rareteFiltre, setRareteFiltre] = useState<'toutes' | 'standard' | 'avance' | 'rare' | 'prestige'>('toutes');
+  // v28 E6 : confirmation avant la transition IRRÉVERSIBLE Necromancer (2038 p.21)
+  const [necroEnAttente, setNecroEnAttente] = useState(false);
 
   const armesFiltrees = catalogueArmes
     .filter((a) => categorieFiltre === 'toutes' || a.type === categorieFiltre)
+    .filter((a) => sousCategorie === 'toutes' || sousCategorieArme(a) === sousCategorie)
     .filter((a) => {
       const tableRonde = ARMES_PRESTIGE.some((p) => p.id === a.id);
       if (rareteFiltre === 'toutes') return true;
@@ -64,7 +75,9 @@ export default function EquipementPage() {
     .filter((a) => filtre(`${a.nom} ${a.effets.join(' ')}`));
   const modulesFiltres = catalogueModules
     .filter((m) => (rareteFiltre === 'toutes' || rareteFiltre === 'standard' ? true : m.accessibilite === rareteFiltre))
-    .filter((m) => filtre(`${m.nom} ${m.categorie}`));
+    .filter((m) => categorieModule === 'toutes' || m.categorie === categorieModule)
+    .filter((m) => filtre(`${m.nom} ${m.categorie}`))
+    .sort((x, y) => x.nom.localeCompare(y.nom, 'fr'));
 
   const exec = (fn: () => { ok: boolean; message: string }) => setMessage(fn().message);
 
@@ -172,13 +185,13 @@ export default function EquipementPage() {
         </p>
       </Accordion>
 
-      {/* ─── 1-ter. Transition Necromancer (annexe e) ──────────────────── */}
-      {/* Armure Sarcophage — transformation définitive (2038 p.21) : dotations
-          gratuites selon les PG, jamais deux fois. */}
+      {/* ─── 1-ter. Transition Necromancer (annexe e v27 + E6 v28) ──────── */}
+      {/* Armure Sarcophage — transformation DÉFINITIVE (2038 p.21) : la modale
+          de confirmation s'ouvre AVANT toute application. */}
       {character.metaArmor.modele !== 'necromancer' && (
         <button
           type="button"
-          onClick={() => setMessage(devenirNecromancer().message)}
+          onClick={() => setNecroEnAttente(true)}
           className="min-h-[48px] w-full rounded-lg border border-fuchsia-900/60 bg-fuchsia-950/30 text-xs font-semibold uppercase tracking-widest text-fuchsia-300 active:bg-fuchsia-900/40"
         >
           ☠ Devenir Necromancer — investir l'Armure Sarcophage (2038 p.21, irréversible)
@@ -216,6 +229,19 @@ export default function EquipementPage() {
 
       {/* ─── 2. Catalogue d'armes (prompt v17 §1) ─────────────────────── */}
       <Accordion titre="Catalogue d'armes" compteur={armesFiltrees.length} accent="cyan">
+        {/* v28 E5 : sous-catégories en LISTE DÉROULANTE (1 main / 2 mains / distance / grenades) */}
+        <select
+          value={sousCategorie}
+          onChange={(e) => setSousCategorie(e.target.value as typeof sousCategorie)}
+          aria-label="Sous-catégorie d'armes"
+          className="mb-2 min-h-[48px] w-full rounded-lg border border-zinc-700 bg-zinc-950 px-2 text-sm text-white"
+        >
+          <option value="toutes">Toutes sous-catégories</option>
+          <option value="une-main">Armes 1 main</option>
+          <option value="deux-mains">Armes 2 mains</option>
+          <option value="distance">Armes de distance</option>
+          <option value="grenade">Grenades</option>
+        </select>
         <div className="space-y-1.5">
           {armesFiltrees.map((a) => {
             const possedee = possedees.has(a.nom);
@@ -228,10 +254,12 @@ export default function EquipementPage() {
             return (
               <div key={a.id} className="rounded-lg border border-zinc-800 bg-zinc-900/60 px-2.5 py-2">
                 <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-xs text-white">
+                  <div className="min-w-0 flex-1">
+                    {/* v28 E5 : clic sur un objet → modale de description AGRANDIE */}
+                    <button type="button" onClick={() => setObjetConsulte({ titre: a.nom, description: a.effets.length > 0 ? `${a.effets.join(' · ')}` : 'Aucun effet listé (digest Arsenal).' })}
+                      className="block max-w-full truncate text-left text-xs text-white underline decoration-zinc-600 underline-offset-2 active:text-neon-cyan">
                       {a.nom} <Badge a={a.accessibilite} prestige={tableRonde || releve} />
-                    </p>
+                    </button>
                     <p className="text-[10px] text-zinc-500">{a.degats.nombre}D6+{a.degats.bonus} · {a.violence.nombre}D6+{a.violence.bonus} · {a.portee}{a.effets.length > 0 ? ` · ${a.effets.slice(0, 3).join(', ')}` : ''}</p>
                   </div>
                   <div className="flex flex-col gap-1">
@@ -292,14 +320,36 @@ export default function EquipementPage() {
         </div>
       </Accordion>
 
-      {/* ─── 3. Modules & améliorations (prompt v17 §1) ────────────── */}
+      {/* ─── 3. Modules & améliorations (prompt v17 §1) ─────────────── */}
       <Accordion titre="Modules & améliorations" compteur={modulesFiltres.length} accent="cyan">
+        {/* v28 E5 : catégories du digest p.130 en LISTE DÉROULANTE */}
+        <select
+          value={categorieModule}
+          onChange={(e) => setCategorieModule(e.target.value as ModuleCategory | 'toutes')}
+          aria-label="Catégorie de modules"
+          className="mb-2 min-h-[48px] w-full rounded-lg border border-zinc-700 bg-zinc-950 px-2 text-sm text-white"
+        >
+          <option value="toutes">Toutes les catégories</option>
+          <option value="deplacement">Déplacement</option>
+          <option value="contact">Contact</option>
+          <option value="distance">Distance</option>
+          <option value="visee">Visée</option>
+          <option value="defense">Défense</option>
+          <option value="tactique">Tactique</option>
+          <option value="utilitaire">Utilitaire</option>
+          <option value="amelioration">Amélioration</option>
+          <option value="automatise">Automatisé</option>
+        </select>
         <div className="space-y-1.5">
           {modulesFiltres.map((m: ArmorModule) => (
             <div key={m.id} className="rounded-lg border border-zinc-800 bg-zinc-900/60 px-2.5 py-2">
               <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs text-white">{m.nom} <Badge a={m.accessibilite} /></p>
+                <div className="min-w-0 flex-1">
+                  {/* v28 E5 : clic sur un module → modale de description AGRANDIE */}
+                  <button type="button" onClick={() => setObjetConsulte({ titre: m.nom, description: `${m.description}${m.coutPE ? ` Coût : ${m.coutPE} PE.` : ''}` })}
+                    className="block max-w-full truncate text-left text-xs text-white underline decoration-zinc-600 underline-offset-2 active:text-neon-cyan">
+                    {m.nom} <Badge a={m.accessibilite} />
+                  </button>
                   <p className="text-[10px] text-zinc-500">{m.description.slice(0, 90)}…</p>
                 </div>
                 {raisonRefusAchat(character, m.coutPG, m.accessibilite) === null ? (
@@ -358,6 +408,50 @@ export default function EquipementPage() {
           <p className="text-[11px] text-zinc-600">Table Ronde à 500 PG — aucun slot ; synergie si tous les modules d'un blason (2038 p.26).</p>
         </div>
       </Accordion>
+      {/* v28 E5 : modale de description AGRANDIE et lisible — texte complet,
+          jamais tronqué, lisible en mobile (≥16 px). */}
+      {objetConsulte && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal>
+          <div className="w-full max-w-md space-y-3 rounded-xl border border-neon-cyan/40 bg-zinc-950 p-4">
+            <p className="font-display text-base text-neon-cyan">{objetConsulte.titre}</p>
+            <p className="text-sm leading-relaxed text-zinc-200">{objetConsulte.description}</p>
+            <button type="button" onClick={() => setObjetConsulte(null)}
+              className="min-h-[48px] w-full rounded-lg bg-neon-cyan/15 text-sm font-bold text-neon-cyan active:bg-neon-cyan/25">
+              Fermer
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* v28 E6 : confirmation OBLIGATOIRE avant la transition Necromancer —
+          l'Armure Sarcophage est IRRÉVERSIBLE (jamais deux fois, 2038 p.21). */}
+      {necroEnAttente && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal>
+          <div className="w-full max-w-sm space-y-3 rounded-xl border border-fuchsia-900/60 bg-zinc-950 p-4">
+            <p className="font-display text-sm text-fuchsia-300">☠ Devenir Necromancer ?</p>
+            <p className="text-xs text-zinc-300">
+              La transition vers l'<b className="text-white">Armure Sarcophage</b> est IRRÉVERSIBLE
+              — jamais deux fois (2038 p.21).
+            </p>
+            <ul className="list-disc space-y-0.5 pl-4 text-[11px] text-zinc-500">
+              <li>Armure actuelle + capacités + OD : perdus (Sarcophage investie)</li>
+              <li>OD libres « Plus fort que la chair » : à répartir au MJ (2038 p.21)</li>
+              <li>Dotation de modules gratuits selon les PG ({character.gloire} PG)</li>
+            </ul>
+            <p className="text-[11px] text-zinc-500">✓ Conservé : nom, PG, XP, armes de l'inventaire.</p>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => setNecroEnAttente(false)}
+                className="min-h-[48px] rounded-lg border border-zinc-700 text-xs text-zinc-300 active:bg-zinc-800">
+                Annuler
+              </button>
+              <button type="button" onClick={() => { setMessage(devenirNecromancer().message); setNecroEnAttente(false); }}
+                className="min-h-[48px] rounded-lg bg-fuchsia-900/50 text-xs font-bold text-white active:bg-fuchsia-900/70">
+                Confirmer la transition
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
