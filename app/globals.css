@@ -237,3 +237,101 @@ body { overscroll-behavior-y: none; }
     padding-right: 2rem;
   }
 }
+
+/* ============================================================
+   v28 E9 — Direction A « CRT 1990 » (validée par NunnuN)
+   Habillage cyberpunk 1990 : scanlines, vignette CRT, grille
+   arcade, panneaux borne, dégradés doux, lueurs maîtrisées.
+   RÈGLES : CSS pur (aucune image), overlays pointer-events:none,
+   le glow JAMAIS sur le texte courant (lisibilité — prompt v5),
+   l'accent vient de data-theme (knight-themes.css), texte NEUTRE.
+   ============================================================ */
+
+/* Scanlines — overlay plein écran, 3 lignes CRT, opacité 5% max */
+.scanlines::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 2px,
+    hsl(0 0% 0% / 0.05) 2px,
+    hsl(0 0% 0% / 0.05) 3px
+  );
+}
+
+/* Vignette CRT — assombrit doucement les coins (tube cathodique) */
+.vignette-crt::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 59;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 58%, hsl(0 0% 0% / 0.26) 100%);
+}
+
+/* Grille arcade — fond de l'accueil, teinte accent à 6% (discret) */
+.grille-arcade {
+  background-image:
+    linear-gradient(hsl(var(--primary-glow) / 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, hsl(var(--primary-glow) / 0.06) 1px, transparent 1px);
+  background-size: 28px 28px;
+  background-position: 0 0;
+}
+
+/* Panneau borne d'arcade — double bordure (3px noir + 1px accent interne),
+   surface en dégradé radial doux, halo interne discret */
+.panneau-borne {
+  position: relative;
+  border: 3px solid hsl(0 0% 2%);
+  outline: 1px solid hsl(var(--primary-glow) / 0.55);
+  outline-offset: -4px;
+  border-radius: 20px;
+  background: radial-gradient(120% 140% at 50% 0%, hsl(var(--bg-elevated)) 0%, hsl(var(--bg-main)) 78%);
+  box-shadow:
+    inset 0 0 24px hsl(var(--primary-glow) / 0.08),
+    0 0 18px hsl(var(--primary-glow) / 0.14);
+}
+
+/* Rivets — coins du panneau borne (pose en absolute dans le JSX) */
+.rivet {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 30% 30%, hsl(0 0% 62%), hsl(0 0% 14%) 70%);
+  box-shadow: 0 0 4px hsl(0 0% 0% / 0.8);
+}
+
+/* Surface carte — même dégradé radial que le panneau (cohérence v28 E9) */
+.surface-carte {
+  background: radial-gradient(120% 130% at 50% 0%, hsl(var(--bg-elevated)) 0%, hsl(var(--bg-main)) 85%);
+}
+
+/* Liseré header — 1px dégradé accent → transparent (cohérence cartes/header).
+   Pseudo-élément : le fond de la barre reste intact (bg-zinc-950/95 du JSX). */
+.lisere-header {
+  position: relative;
+  border-bottom: none;
+}
+.lisere-header::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent 0%, hsl(var(--primary-glow) / 0.55) 18%, hsl(var(--primary-glow) / 0.55) 82%, transparent 100%);
+}
+
+/* Bouton primaire — dégradé accent (accent foncé −8% lumière) + inner border
+   lumineuse 1px ; le glow reste au hover/actif uniquement. */
+.bouton-primaire {
+  background-image: linear-gradient(180deg, hsl(var(--primary) / 0.85), hsl(var(--primary) / 0.6));
+  border: 1px solid hsl(var(--primary-glow) / 0.6);
+  box-shadow: inset 0 1px 0 hsl(var(--primary-glow) / 0.25);
+}

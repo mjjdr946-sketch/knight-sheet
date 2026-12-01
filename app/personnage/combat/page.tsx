@@ -663,7 +663,7 @@ export default function CombatPage() {
 
       {/* ─── Mode 2 : LE PALADIN ENCAISSE ───────────────────────────── */}
       <section className="rounded-xl border border-red-900/40 bg-zinc-900/70 p-3">
-        <h2 className="font-display mb-2 text-xs uppercase tracking-widest text-red-300">🛡 Le {libelleClasse} encaisse</h2>
+        <h2 className="font-display mb-2 text-xs uppercase tracking-widest text-red-300">◈ Le {libelleClasse} encaisse</h2>
         <div className="space-y-2">
           <div className="flex items-center gap-2">
             <label htmlFor="degats" className="w-24 text-xs text-zinc-400">Dégâts</label>
@@ -881,7 +881,7 @@ export default function CombatPage() {
         onClick={() => setAdversaireOuvert((o) => !o)}
         className="min-h-[48px] w-full rounded-lg border border-zinc-700 text-sm text-zinc-300 active:bg-zinc-800"
       >
-        🎭 {adversaireOuvert ? 'Masquer' : 'Préparer'} l'adversaire
+        ◈ {adversaireOuvert ? 'Masquer' : 'Préparer'} l'adversaire
       </button>
       {adversaireOuvert && (
         <>

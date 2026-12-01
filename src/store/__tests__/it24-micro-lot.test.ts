@@ -15,11 +15,11 @@ describe('it. 24 — micro-lot', () => {
     expect(src).toContain("NextResponse.json({ error: 'account_required' }, { status: 401 })");
   });
 
-  it('§1 : le bouton « 🔒 Sceller la fiche » existe sur la feuille (symétrique du 🔓)', () => {
+  it('§1 : le bouton « ⊘ Sceller la fiche » existe sur la feuille (symétrique du 🔓)', () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const src = require('fs').readFileSync('app/personnage/feuille/page.tsx', 'utf8');
-    expect(src).toContain('🔒 Sceller la fiche');
-    expect(src).toContain('✅ Confirmer le scellement');
+    expect(src).toContain('⊘ Sceller la fiche');
+    expect(src).toContain('Confirmer le scellement');
     expect(src).toContain('sceller');
   });
 

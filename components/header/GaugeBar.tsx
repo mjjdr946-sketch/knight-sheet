@@ -30,7 +30,7 @@ export default function GaugeBar() {
     // En-tête allégé : bienvenue + lien assistant, zéro jauge factice
     const nom = typeof window !== 'undefined' ? localStorage.getItem('knight-compte') : null;
     return (
-      <header className="safe-top sticky top-0 z-40 shrink-0 border-b border bg-zinc-950/95 backdrop-blur">
+      <header className="lisere-header safe-top sticky top-0 z-40 shrink-0 bg-zinc-950/95 backdrop-blur">
         <p className="text-center text-xs text-zinc-400">
           Bienvenue, <b className="text-white">{nom ?? 'chevalier'}</b> — crée ton premier chevalier
         </p>
@@ -48,13 +48,13 @@ export default function GaugeBar() {
   }
 
   return (
-    <header className="safe-top sticky top-0 z-40 shrink-0 border-b border bg-zinc-950/95 backdrop-blur">
+    <header className="lisere-header safe-top sticky top-0 z-40 shrink-0 bg-zinc-950/95 backdrop-blur">
       <p className="text-center text-[11px] uppercase tracking-widest text-zinc-500">
         {character.nom} · {character.metaArmor.modele}
         <span className="ml-1.5 rounded border border-zinc-700 px-1" title="Palier de puissance (PG cumulés)">
           {palierPuissance(character.gloire).rang}
         </span>
-        {character.scelle && <span className="ml-1 text-neon-gold" title="Fiche scellée — édition bloquée">🔒</span>}
+        {character.scelle && <span className="ml-1 text-neon-gold" title="Fiche scellée — édition bloquée">⊘</span>}
         {/* ops : CompteMenu était défini mais jamais rendu (menu compte inaccessible) */}
         <CompteMenu />
       </p>
@@ -128,11 +128,11 @@ function CompteMenu() {
   return (
     <span className="relative ml-2">
       <button type="button" onClick={() => setOuvert((o) => !o)} className="rounded border border-zinc-700 px-1.5 text-[10px] text-zinc-400">
-        👤 {nom ?? 'compte'} ▾
+        {nom ?? 'compte'} ▾
       </button>
       {ouvert && (
         <span className="absolute left-1/2 top-full z-50 mt-1 flex w-44 -translate-x-1/2 flex-col rounded-lg border border-zinc-700 bg-zinc-950 shadow-xl">
-          <a href="/quijoue" className="border-b border-zinc-800 px-2 py-2 text-[11px] text-zinc-200">👤 Changer de compte</a>
+          <a href="/quijoue" className="border-b border-zinc-800 px-2 py-2 text-[11px] text-zinc-200">Changer de compte</a>
           <button
             type="button"
             onClick={() => {

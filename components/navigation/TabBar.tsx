@@ -10,10 +10,10 @@ import { motion } from 'framer-motion';
 
 // Prompt v11 §2 : 5 onglets — Chevaliers (accueil) · Feuille · Combat · Dés · Équipement
 const ONGLETS = [
-  { href: '/', label: 'Chevaliers', icon: '🏠' },
-  { href: '/personnage/feuille', label: 'Feuille', icon: '📜' },
+  { href: '/', label: 'Chevaliers', icon: '⌂' },
+  { href: '/personnage/feuille', label: 'Feuille', icon: '▤' },
   { href: '/personnage/combat', label: 'Combat', icon: '⚔' },
-  { href: '/personnage/des', label: 'Dés', icon: '🎲' },
+  { href: '/personnage/des', label: 'Dés', icon: '◇' },
   { href: '/personnage/materiel', label: 'Équipement', icon: '⚒' },
 ] as const;
 

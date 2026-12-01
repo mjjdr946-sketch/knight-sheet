@@ -270,21 +270,21 @@ test('it. 24 §1 : déverrouiller → 🔒 Sceller → la fiche redevient scell�
   await page.getByRole('button', { name: /Sceller et jouer/ }).click();
   await page.waitForURL((u) => u.pathname === '/', { timeout: 30_000 });
 
-  // Feuille scellée : bouton 🔓 Déverrouiller visible, PAS de bouton Sceller
+  // Feuille scellée : bouton ⊡ Déverrouiller visible, PAS de bouton Sceller
   await page.goto('/personnage/feuille');
-  await expect(page.getByText('🔒 scellée')).toBeVisible();
-  await expect(page.getByRole('button', { name: '🔒 Sceller la fiche' })).toHaveCount(0);
+  await expect(page.getByText('⊘ scellée')).toBeVisible();
+  await expect(page.getByRole('button', { name: '⊘ Sceller la fiche' })).toHaveCount(0);
 
   // Déverrouiller (modale custom) → la fiche devient éditable
-  await page.getByRole('button', { name: '🔓 Déverrouiller l\'édition' }).click();
-  await page.getByRole('button', { name: '✅ Confirmer le déverrouillage' }).click();
-  await expect(page.getByText('🔒 scellée')).toHaveCount(0);
+  await page.getByRole('button', { name: '⊡ Déverrouiller l\'édition' }).click();
+  await page.getByRole('button', { name: 'Confirmer le déverrouillage' }).click();
+  await expect(page.getByText('⊘ scellée')).toHaveCount(0);
 
   // it. 24 §1 : le bouton 🔒 Sceller apparaît → reverrouillage possible
-  await page.getByRole('button', { name: '🔒 Sceller la fiche' }).click();
-  await page.getByRole('button', { name: '✅ Confirmer le scellement' }).click();
-  await expect(page.getByText('🔒 scellée')).toBeVisible();
-  await expect(page.getByRole('button', { name: '🔓 Déverrouiller l\'édition' })).toBeVisible();
+  await page.getByRole('button', { name: '⊘ Sceller la fiche' }).click();
+  await page.getByRole('button', { name: 'Confirmer le scellement' }).click();
+  await expect(page.getByText('⊘ scellée')).toBeVisible();
+  await expect(page.getByRole('button', { name: '⊡ Déverrouiller l\'édition' })).toBeVisible();
 
   // Persistance : la fiche serveur est scellée
   await page.waitForTimeout(1500); // debounce sync 800 ms + marge

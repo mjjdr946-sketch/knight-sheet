@@ -40,7 +40,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: scriptAntiFlash }} />
       </head>
-      <body>{children}</body>
+      <body className="scanlines vignette-crt">{children}</body>
     </html>
   );
 }

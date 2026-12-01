@@ -153,22 +153,32 @@ export default function AccueilPage() {
   }
   if (fiches.length === 0) {
     return (
-      <main className="mx-auto flex h-dvh max-w-md lg:max-w-2xl flex-col items-center justify-center gap-4 px-3">
-        <p className="font-display text-xl text-neon-cyan">Knight</p>
-        <p className="text-center text-sm text-zinc-400">
-          Ce compte n'a pas encore de chevalier. Crée ton premier chevalier avec l'assistant (10 étapes).
-        </p>
-        <button type="button" onClick={() => router.push('/personnage/creation')}
-          className="min-h-[56px] w-full rounded-xl border border-neon-cyan/40 bg-neon-cyan/10 text-sm font-bold text-neon-cyan active:bg-neon-cyan/20">
-          + Créer mon premier chevalier
-        </button>
+      <main className="grille-arcade mx-auto flex h-dvh max-w-md lg:max-w-2xl flex-col items-center justify-center gap-4 px-3">
+        <section className="panneau-borne relative w-full max-w-sm p-6 text-center">
+          <span className="rivet left-2 top-2" aria-hidden />
+          <span className="rivet right-2 top-2" aria-hidden />
+          <span className="rivet bottom-2 left-2" aria-hidden />
+          <span className="rivet bottom-2 right-2" aria-hidden />
+          <p className="font-display text-xl text-neon-cyan">Knight</p>
+          <p className="mt-2 text-center text-sm text-zinc-400">
+            Ce compte n'a pas encore de chevalier. Crée ton premier chevalier avec l'assistant (10 étapes).
+          </p>
+          <button type="button" onClick={() => router.push('/personnage/creation')}
+            className="bouton-primaire mt-4 min-h-[56px] w-full rounded-xl text-sm font-bold text-white active:brightness-110">
+            + Créer mon premier chevalier
+          </button>
+        </section>
       </main>
     );
   }
 
   return (
-    <main className="mx-auto max-w-md lg:max-w-2xl space-y-4 px-3 pb-10 pt-8">
-      <header className="text-center">
+    <main className="grille-arcade mx-auto max-w-md lg:max-w-2xl space-y-4 px-3 pb-10 pt-8">
+      <header className="panneau-borne relative p-4 text-center">
+        <span className="rivet left-2 top-2" aria-hidden />
+        <span className="rivet right-2 top-2" aria-hidden />
+        <span className="rivet bottom-2 left-2" aria-hidden />
+        <span className="rivet bottom-2 right-2" aria-hidden />
         <h1 className="font-display text-2xl text-neon-cyan">Knight</h1>
         <p className="mt-1 text-sm text-zinc-500">Mes chevaliers</p>
       </header>
@@ -181,7 +191,7 @@ export default function AccueilPage() {
           return (
             <li
               key={id}
-              className="rounded-xl border bg-zinc-900/80 p-3"
+              className="surface-carte rounded-xl border p-3"
               style={{ borderColor: `${accent}66`, boxShadow: `0 0 12px ${accent}22` }}
             >
               <div className="flex items-center justify-between">
