@@ -884,7 +884,7 @@ export const useCharacterStore = create<CharacterStore>()(
         // l'historique des jets de la phase est vidé + contacts au max (p.95)
         get().viderHistorique();
         useCharacterStore.setState((s) => ({
-          combatSession: { ...s.combatSession, contactsDepenses: 0 },
+          combatSession: { ...s.combatSession, contactsDepenses: 0, tirsCeTour: 0 }, // v28 E4 : Reset combat re-arme le 1er tir gratuit de Watchtower (le bloc « tours » UI est retiré)
         }));
       },
 

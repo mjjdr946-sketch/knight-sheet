@@ -61,10 +61,8 @@ export default function CombatPage() {
   const memoriserOpposition = useCharacterStore((s) => s.memoriserOpposition);
   const journaliserJet = useCharacterStore((s) => s.journaliserJet);
   const basculerFavori = useCharacterStore((s) => s.basculerFavori);
-  const passerAuTourSuivant = useCharacterStore((s) => s.passerAuTourSuivant);
   const utiliserHeroisme = useCharacterStore((s) => s.utiliserHeroisme);
   const testerEspoir = useCharacterStore((s) => s.testerEspoir);
-  const tour = useCharacterStore((s) => s.combatSession.tour);
   const favoris = character.favoris ?? [];
   const favorisArmes = favoris.filter((f) => f.startsWith('arme:')).map((f) => f.slice(5));
   const favorisCombos = favoris.filter((f) => f.startsWith('combo:')).map((f) => f.slice(6));
@@ -577,15 +575,10 @@ export default function CombatPage() {
         })()}
       </section>
 
-      {/* ─── Tour suivant + Héroïsme (prompt v7 §4, p.96-97) ─────────── */}
+      {/* ─── Héroïsme rapide (p.96-97) — v28 E4 : le bloc « tours » est
+           supprimé (le suivi de tour reste interne au store, Reset combat
+           recharge le 1er tir gratuit de Watchtower) ───────────────────── */}
       <section className="flex gap-2">
-        <button
-          type="button"
-          onClick={() => passerAuTourSuivant()}
-          className="min-h-[48px] flex-1 rounded-lg border border-zinc-700 text-xs text-zinc-300 active:bg-zinc-800"
-        >
-          ▶ Tour suivant (tour {tour})
-        </button>
         <button
           type="button"
           onClick={() => utiliserHeroisme('carte-destin')}

@@ -116,14 +116,23 @@ test('IT. 22 §7 : XP → achat → Équiper → l’arme apparaît dans Combat 
   await page.getByRole('button', { name: /Sceller et jouer/ }).click();
   await page.waitForURL((u) => u.pathname === '/', { timeout: 30_000 });
 
-  // Feuille : +15 PG (l'input XP par défaut est 10 → taper 15)
+  // Feuille : +15 PG (v28 E8 : l'ÉQUIPEMENT se paie en PG — bouton « + PG »,
+  // l'input par défaut est 10 → taper 15)
+  // ops (v28) : attendre le GET serveur de la fiche AVANT le clic — sinon le
+  // chargement asynchrone (chargerFichesServeur) peut atterrir APRÈS le
+  // ajouterPG(15) et écraser la gloire locale par la version serveur (0 PG).
+  const ficheChargee = page.waitForResponse(
+    (r) => r.url().includes('/api/chevaliers?') && r.request().method() === 'GET',
+    { timeout: 30_000 },
+  );
   await page.goto('/personnage/feuille');
+  await ficheChargee;
   // l'alert() natif de la Feuille bloque le test — l'accepter automatiquement
   page.on('dialog', (dialog) => dialog.accept());
   const inputXP = page.locator('input[type=number]').first();
   await inputXP.fill('15');
-  await page.getByRole('button', { name: 'Ajouter des XP' }).click();
-  // la gloire passe à 15 (les XP sont persistés via la sync)
+  await page.getByRole('button', { name: '+ PG' }).click();
+  // la gloire passe à 15 (les PG sont persistés via la sync)
   await page.getByText('15 PG').first().waitFor({ state: 'visible', timeout: 30_000 });
   // ops : attendre que le PUT débouncé (800 ms) soit CONFIRMÉ par le serveur avant
   // la navigation pleine page — sinon le timer meurt avec le document et l'achat
