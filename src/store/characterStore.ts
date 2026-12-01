@@ -246,8 +246,9 @@ interface CharacterStore {
   ajouterBlessure: (condition: Condition) => void;
   /** Retire une condition (implant cybernétique / thérapie — entre missions) */
   retirerCondition: (id: string) => void;
-  /** Déplie/replie l'armure (Guardian : 5 PA, CdF 5, plus d'OD — p.130) */
-  basculerArmure: (deployee: boolean) => void;
+  /** Déplie/replie l'armure (Guardian : 5 PA, CdF 5, plus d'OD — p.130).
+   * S5 (QA) : refus explicite sur fiche scellée — retourne false, état INTACT. */
+  basculerArmure: (deployee: boolean) => boolean;
   /**
    * Remise à zéro du combat : jauges régénérées au max (contexte Camelot),
    * modules/capacités temporaires désactivés, recalcul complet.
@@ -820,9 +821,15 @@ export const useCharacterStore = create<CharacterStore>()(
       },
 
       basculerArmure: (deployee) => {
+        // S5 (QA, recette fiche scellée) : le toggle modifie l'état LOCAL sans
+        // refus → UI corrompue jusqu'au reload. Garde IDENTIQUE à la
+        // suppression d'équipement : refus explicite, AUCUN set (l'état local
+        // reste intact, le subscriber sync ne déclenche donc AUCUN PUT).
+        if (editionBloquee(get())) return false;
         const { character } = get();
         // À 0 PA l'armure se folde automatiquement (p.130) — action manuelle possible
         set(recalcule({ ...character, armureDeployee: deployee }));
+        return true;
       },
 
       resetCombat: () => {

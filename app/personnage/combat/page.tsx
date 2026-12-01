@@ -52,6 +52,8 @@ export default function CombatPage() {
   const activerModule = useCharacterStore((s) => s.activerModule);
   const [goliathMetres, setGoliathMetres] = useState(0);
   const [messageCapacite, setMessageCapacite] = useState('');
+  // S5 (QA) : refus explicite du toggle armure sur fiche scellée
+  const [messageArmure, setMessageArmure] = useState('');
   // Session de combat : opposition mémorisée + historique (persistés)
   const opposition = useCharacterStore((s) => s.combatSession.opposition);
   const typeOpposition = useCharacterStore((s) => s.combatSession.typeOpposition);
@@ -770,7 +772,7 @@ export default function CombatPage() {
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
-            onClick={() => basculerArmure(true)}
+            onClick={() => { setMessageArmure(basculerArmure(true) ? '' : 'Fiche scellée — déverrouille l\'édition dans la Feuille'); }}
             disabled={character.armureDeployee}
             className="min-h-[48px] rounded-lg border border-neon-cyan/40 text-xs text-neon-cyan disabled:opacity-40 active:bg-neon-cyan/10"
           >
@@ -778,13 +780,19 @@ export default function CombatPage() {
           </button>
           <button
             type="button"
-            onClick={() => basculerArmure(false)}
+            onClick={() => { setMessageArmure(basculerArmure(false) ? '' : 'Fiche scellée — déverrouille l\'édition dans la Feuille'); }}
             disabled={!character.armureDeployee}
             className="min-h-[48px] rounded-lg border border-zinc-700 text-xs text-zinc-400 disabled:opacity-40 active:bg-zinc-800"
           >
             Replier → Guardian
           </button>
         </div>
+        {/* S5 (QA) : refus explicite — fiche scellée, état local INTACT */}
+        {messageArmure && (
+          <p role="alert" className="mt-2 rounded-lg border border-red-900 bg-red-900/40 px-2.5 py-2 text-xs text-red-300">
+            {messageArmure}
+          </p>
+        )}
         {/* ─── v27 §3 (recette S3) : capacités d'armure — la SEULE section
              Méta-Armure qui reste en Combat (le catalogue d'achat reste en ⚒). */}
         <div className="mt-3 space-y-2">
