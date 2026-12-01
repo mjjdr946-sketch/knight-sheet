@@ -176,16 +176,16 @@ scellement en liste POSITIVE, remplacée par la liste INVERSE
 - `tirerBlessureAgonie` — Combat — blessures → store → PUT via sync (conditions)
 - `utiliserHeroisme` — Header — Héroïsme → store → PUT via sync (jauges)
 
-## Carte page → sections (v27 §6 — cohérence transverse)
+## Carte page → sections (v27 §6 — mise à jour v28 it. 25)
 
-Après la refonte v27, chaque page porte ces sections :
+Après les refontes v27 et l'itération 25 (v28), chaque page porte ces sections :
 
 | Page | Sections |
 |---|---|
-| ⚔ Combat | Valeurs défensives (lecture seule) · Le {Classe} attaque (armes équipées, **trait de combo — base grisé**, opposition, jet, **bouton « Porter les dégâts »** — plus d'application auto) · Style de combat · Tour suivant + Héroïsme · Historique des jets · Encaissement · **Capacités d'armure** (Shrine/Watchtower/Goliath/modes Psion — la SEULE section Méta-Armure qui reste) · **Slots + modules installés** (catalogue d'achat ABSENT) · Opposition (panneau adversaire) · Reset combat |
+| ⚔ Combat | Valeurs défensives (lecture seule) · Le {Classe} attaque (armes équipées, **trait de combo — base grisé**, opposition, jet, **bouton « Porter les dégâts »** — plus d'application auto) · Style de combat · **Héroïsme rapide (Carte du destin)** — v28 E4 : bloc « tours » SUPPRIMÉ (suivi interne au store, Reset combat re-arme le 1er tir gratuit Watchtower) · Historique des jets · Encaissement · **Capacités d'armure** (Shrine/Watchtower/Goliath/modes Psion — la SEULE section Méta-Armure qui reste, PUT 200 vérifié v28 bug 1) · **Slots + modules installés** (catalogue d'achat ABSENT) · Opposition (panneau adversaire) · Reset combat |
 | 🎲 Dés | Selects Base/Combo — **tri : aspect (Chair, Bête, Machine, Dame, Masque) puis alphabétique dans chaque aspect** · base grisé dans la colonne Combo · difficulté · OD · jet · favoris · historique |
-| 📜 Feuille | Sceller/Déverrouiller · Cinématique · XP · Valeur du chevalier · **Équipements possédés (armes + modules, filtre par type)** · **Armure en LECTURE SEULE** (changement déplacé en ⚒) · Identité · **Personnage (accordéon replié en bas)** — plus de section Capacités, plus de Méta-armure/catalogue |
-| ⚒ Équipement | PG + recherche · **filtres type + rareté + palier** (objets interdits visibles, grisés, avec la raison) · Mon armure (modules installés) · **Changer de méta-armure (modale de confirmation — déplacé de la Feuille) · Devenir Necromancer (Sarcophage)** · Catalogue d'armes · Modules & améliorations · Reliques d'espoir · Modules de prestige |
+| 📜 Feuille | Sceller/Déverrouiller · Cinématique · **Widget XP/PG (v28 E8 : DEUX monnaies — XP = progression 5×/2× p.108, PG = équipement ; journal étiqueté)** · Valeur du chevalier · **Équipements possédés (armes + modules, filtre par type)** · **Armure en LECTURE SEULE** (changement déplacé en ⚒) · Identité · **Personnage (accordéon replié en bas — baisses limitées à actuel−1, **Overdrives achetables v28 E7**)** — plus de section Capacités, plus de Méta-armure/catalogue |
+| ⚒ Équipement | PG + recherche · **filtres type + sous-catégories (v28 E5 : 1 main / 2 mains / distance / grenades ; modules = catégories digest p.130) + rareté + palier** (objets interdits visibles, grisés, avec la raison) · **tri alphabétique + modale de description agrandie au clic (v28 E5)** · Mon armure (modules installés) · **Changer de méta-armure (modale de confirmation — déplacé de la Feuille) · Devenir Necromancer (Sarcophage — modale IRRÉVERSIBLE v28 E6)** · Catalogue d'armes · Modules & améliorations · Reliques d'espoir · Modules de prestige |
 | 📖 Identité | Tarot, motivations, état, implants (inchangé) |
 | 🧙 Attributs | Matrice 5 aspects × 15 caractéristiques — **baisse limitée à actuel−1** (accordéon « Personnage » de la Feuille) |
 
@@ -209,5 +209,47 @@ node /opt/knight/scripts/reconcilier-classe.mjs --apply
 - **Idempotent** : le 2e passage ne modifie rien (0 à corriger).
 - **Source de vérité** : `metaArmor.modele` (la méta-armure équipée).
 - **Sécurité** : dry-run par défaut ; `--apply` est explicite ; backup
-  `.bak-<horodatage>` AVANT toute écriture ; les fiches sans metaArmor
-  ou avec un modele inconnu sont ignorées avec un avertissement.
+  `.bak-<horodatage>` AVANT toute écriture (VACUUM INTO — cohérence WAL) ;
+  les fiches sans metaArmor ou avec un modele inconnu sont ignorées avec
+  un avertissement.
+
+## Itération 25 (v28) — matrice QA + recette 8 points à jour
+
+**Livrables** : bugs 1+2+3 · E7+E8 (XP ≠ PG, Overdrives achetables) ·
+E5+E6 (catalogue, modale description, Necromancer modale) · E4 (bloc
+tours retiré). Design global (E9) : PROPOSITIONS EN ATTENTE de
+validation avant implémentation.
+
+**Recette des 8 points de persistance (adaptée v28)** :
+1. Login → « Qui joue ? » → fiches du compte uniquement.
+2. Écriture visible dans `GET /api/chevaliers?accountId=X` — v28 : vérifier
+   JAURES **et** le widget XP/PG (+XP ne touche pas la gloire, +PG ne
+   touche pas l'XP — journal étiqueté `monnaie`).
+3. F5 → état du serveur (jauges header cohérentes avec l'armure portée —
+   v28 bug 2).
+4. Rebuild `deploy.sh` → fiche survit (volume).
+5. Session de combat persistée — historique après reload.
+6. Isolation A / B intacte.
+7. Bandeau « non sauvegardé » UNIQUEMENT sur échec réseau/500 — v28
+   bug 1 : le toggle Shrine/Watchtower sur fiche scellée NE PROVOQUE PLUS
+   le bandeau (PUT 200, garde API diff metaArmor sans `capacites`).
+8. `./backup.sh` → `integrity ok` ; backup réconciliation via VACUUM INTO.
+
+**Matrice QA v28 (scénarios de recette)** :
+
+| # | Scénario | Preuve attendue |
+|---|---|---|
+| Q1 | Fiche Paladin scellée → toggle Shrine | PUT 200, bandeau ABSENT, `GET` montre capacites.active=true |
+| Q2 | Fiche Paladin scellée → toggle Watchtower | PUT 200, PE déduit (FAQ p.455) |
+| Q3 | Fiche scellée → PUT qui change metaArmor.modele | 403 (garde structurelle INTACTE) |
+| Q4 | Changement d'armure (module modale, ⚒) | header PA/PE/CdF = totaux NOUVELLE armure immédiatement |
+| Q5 | Grand écran ≥1280px (Feuille, Dés, Combat, ⚒) | conteneur pleine largeur (règle CSS GLOBALE, 1 règle) |
+| Q6 | Feuille : +XP 50 puis +PG 30 | XP 50 / PG 30 indépendants ; journal « +50 XP », « +30 PG » |
+| Q7 | Montée trait (XP insuffisante) | refus « Il te manque N XP » — la gloire n'est PAS débitée |
+| Q8 | Achat OD niv 1 puis niv 2 (gloire 40) | −10 puis −30 PG, niveaux [1,2] ; niv 3 → refus « 300 PG cumulés » |
+| Q9 | Achat arme avancée avec 50 PG | bouton GRISÉ « 100 PG cumulés requis » (digest l.595) |
+| Q10 | ⚒ : sous-catégorie « 2 mains » | Longbow visible, pistolets absents ; « grenades » → lance-grenades |
+| Q11 | ⚒ : clic sur un objet | modale description COMPLÈTE (≥16px, jamais tronquée) |
+| Q12 | ⚒ : Devenir Necromancer | modale d'irréversibilité AVANT application ; Annuler → fiche intacte |
+| Q13 | Combat : bloc tours | aucun « Tour suivant » visible ; Carte du destin présente ; Reset combat → 1er tir Watchtower re-armé |
+| Q14 | Non-régression | 375 tests verts + 10 E2E verts après chaque livraison |
