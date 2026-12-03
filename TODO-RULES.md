@@ -498,8 +498,10 @@ Modifier des paliers de modules, effets d'OD restants, ambiance/son.
   chaque itération — tout hors identité de création est modifiable sur
   fiche scellée) + modale custom « 🔓 Déverrouiller » (confirm() natif
   invisible en prod). §2 désélection d'arme (« − 1 », budget recalculé).
-  🔶 Plafond des traits : implémenté = valeur de l'aspect (lecture
-  littérale p.110) — à valider par le MJ (aspect vs aspect+1).
+- ✅ **Tranché (NunnuN, déc. 2026) — plafond des traits** : un trait est
+  plafonné à la VALEUR EXACTE de son aspect parent (lecture littérale
+  p.110). Implémentation inchangée (`plafondTrait`, refus « Plafond de
+  l'aspect atteint ») — pour monter Force à 5, monter d'abord Chair 5.
   🔶 Filtre par catégorie des équipements achetés : la liste des achetés
   vit DANS le catalogue (« possedee ») — le filtre est donc celui du
   catalogue (recherche par nom) ; pas de liste séparée dupliquée.
