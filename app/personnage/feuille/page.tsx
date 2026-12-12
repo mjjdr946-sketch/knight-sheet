@@ -5,6 +5,7 @@
  * et Identité en accordéons repliés par défaut (une seule route à scroller).
  */
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import AttributsPage from '../attributs/page';
 import IdentitePage from '../identite/page';
 import Accordion from '../../../components/ui/Accordion';
@@ -12,6 +13,68 @@ import { useCharacterStore } from '@/store/characterStore';
 import { validerEquipement } from '@/engine/equipement';
 import { useCinematique } from '../../../components/ui/ResultatAnime';
 import { valeurChevalier, palierPuissance } from '@/engine/stats';
+import { LIBELLES_ASPECTS, LIBELLES_TRAITS, groupesTriParAspect } from '@/data/traits';
+import { Dices } from 'lucide-react';
+
+/**
+ * v29 LOT 4 (kit) — GRILLE DE JEU : dérivées + 5 ASPECTS en grilles 3 col,
+ * badge OD (diode) sur les traits dotés d'Overdrives ; TAP sur une carac →
+ * lanceur de dés pré-rempli (/personnage/des?base=X — zéro calcul, valeurs
+ * du moteur et du personnage uniquement).
+ */
+function GrilleJeu() {
+  const character = useCharacterStore((s) => s.character);
+  const derived = useCharacterStore((s) => s.derived);
+  const router = useRouter();
+  const odParTrait = character.overdrives.reduce<Record<string, number>>((acc, o) => {
+    acc[o.trait] = (acc[o.trait] ?? 0) + o.niveau;
+    return acc;
+  }, {});
+  return (
+    <section className="space-y-2">
+      {/* Dérivées (lecture seule — moteur) */}
+      <div className="panneau flex items-center justify-around px-2 py-1.5">
+        {[
+          { label: 'Déf', v: derived.defense },
+          { label: 'Réa', v: derived.reaction },
+          { label: 'Init', v: derived.initiative },
+          { label: 'CdF', v: derived.cdf },
+          { label: 'Contacts', v: derived.contacts },
+        ].map((d) => (
+          <span key={d.label} className="text-[11px] text-zinc-500">{d.label} <b className="chiffres text-sm text-white">{d.v}</b></span>
+        ))}
+      </div>
+      {/* 5 aspects en grilles 3 col — chaque trait TAP → lanceur pré-rempli */}
+      <div className="grid grid-cols-3 gap-1.5">
+        {groupesTriParAspect().map((g) => (
+          <div key={g.aspect} className="panneau p-1.5">
+            <p className="text-[10px] uppercase tracking-widest text-neon-cyan">{LIBELLES_ASPECTS[g.aspect]} <b className="chiffres text-zinc-300">{character.aspects[g.aspect]}</b></p>
+            <div className="mt-1 flex flex-wrap gap-1">
+              {g.traits.map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => router.push(`/personnage/des?base=${t}`)}
+                  className="flex min-h-[40px] items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-950 px-1.5 text-[11px] text-zinc-300 active:border-neon-cyan/60"
+                  title={`Lancer un jet de ${LIBELLES_TRAITS[t]}`}
+                >
+                  {LIBELLES_TRAITS[t]} <b className="chiffres text-white">{character.traits[t]}</b>
+                  {/* badge OD (diode + niveau) sur les traits dotés d'Overdrives */}
+                  {(odParTrait[t] ?? 0) > 0 && (
+                    <span className="flex items-center gap-0.5 rounded bg-neon-cyan/15 px-1 text-[9px] text-neon-cyan" title="Overdrive">
+                      <span className="h-1.5 w-1.5 bg-neon-cyan" />+{odParTrait[t]}
+                    </span>
+                  )}
+                  <Dices className="h-3 w-3 text-zinc-600" aria-hidden />
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
 
 /** Widget XP/PG (v28 E8) : DEUX monnaies — XP (progression, p.108) et PG
  * (équipement) ; journal étiqueté par monnaie ; paliers 150/200/250 = PG. */
@@ -23,18 +86,20 @@ function XpWidget() {
   const journalRef = useCharacterStore((s) => s.character.xpJournal); // selector STABLE (zustand v5 : pas de ?? [] dans le selector)
   const journal = journalRef ?? [];
   const [pts, setPts] = useState(10);
+  // v29 LOT 4 (kit) : TOAST discret — jamais alert()
+  const [toast, setToast] = useState('');
 
   const ajouterXp = () => {
     ajouterXP(pts, 'session');
-    alert(`+${pts} XP de progression (aspects 5×, traits 2× — p.108)`);
+    setToast(`+${pts} XP de progression (aspects 5×, traits 2× — p.108)`);
   };
 
   const ajouterPg = () => {
     const paliers = ajouterPG(pts, 'session');
     if (paliers.length > 0) {
-      alert(`Palier franchi : ${paliers.join(', ')} PG — évolution réclamable dans la section Méta-Armure (⚔ Combat) !`);
+      setToast(`Palier franchi : ${paliers.join(', ')} PG — évolution réclamable dans la section Méta-Armure (⚔ Combat) !`);
     } else {
-      alert(`+${pts} PG d'équipement (total ${gloire + pts})`);
+      setToast(`+${pts} PG d'équipement (total ${gloire + pts})`);
     }
   };
 
@@ -71,6 +136,12 @@ function XpWidget() {
           ))}
         </div>
       )}
+      {/* TOAST discret (kit : jamais alert()) */}
+      {toast && (
+        <button type="button" onClick={() => setToast('')} className="mt-2 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-2 text-left text-[11px] text-zinc-200" role="status">
+          {toast}
+        </button>
+      )}
     </div>
   );
 }
@@ -88,11 +159,31 @@ export default function FeuillePage() {
   // v29 LOT 1 §2 : retour d'action équiper/déséquiper VISIBLE depuis la Feuille
   const equiperArme = useCharacterStore((s) => s.equiperArme);
   const [messageEquip, setMessageEquip] = useState('');
+  // v29 LOT 4 (kit) : DEUX SOUS-ONGLETS — Fiche de jeu (défaut) / Évolution & Réglages
+  const [sousOnglet, setSousOnglet] = useState<'fiche' | 'evolution'>('fiche');
+  const barreOnglets = (
+    <div className="chanfrein mb-3 flex overflow-hidden border border-zinc-700 bg-zinc-950 text-xs font-bold uppercase tracking-widest">
+      {([['fiche', 'Fiche de jeu'], ['evolution', 'Évolution & Réglages']] as const).map(([cle, libelle]) => (
+        <button
+          key={cle}
+          type="button"
+          onClick={() => setSousOnglet(cle)}
+          className={`min-h-[48px] flex-1 ${sousOnglet === cle ? 'bg-[#F5B82E] text-black' : 'text-zinc-400 active:bg-zinc-800'}`}
+        >
+          {libelle}
+        </button>
+      ))}
+    </div>
+  );
   return (
     <main className="mx-auto max-w-md lg:max-w-2xl px-3 pb-24 pt-4">
       <h1 className="font-display mb-3 text-xl text-neon-cyan">
         Feuille {scelle && <span className="text-sm text-neon-gold">⊘ scellée</span>}
       </h1>
+      {barreOnglets}
+      {/* ─── v29 LOT 4 : SOUS-ONGLET « ÉVOLUTION & RÉGLAGES » ───────────
+           (scellement, XP/PG + historique, cinématique, valeur du chevalier) */}
+      {sousOnglet === 'evolution' && (<>
       {/* it. 24 §1 : bouton SCELLER — sans lui, une fiche déverrouillée ne peut
       plus jamais reverrouiller (trou signalé par NunnuN à la recette 22-bis).
       Symétrique du déverrouillage : modale de confirmation custom. */}
@@ -159,6 +250,12 @@ export default function FeuillePage() {
       </label>
       <XpWidget />
       <ValeurChevalier />
+      </>)}
+      {/* ─── v29 LOT 4 : SOUS-ONGLET « FICHE DE JEU » (défaut) ───────────
+           dérivées + 5 aspects grilles 3 col + badge OD + tap carac →
+           lanceur de dés pré-rempli ; équipements possédés ; armure lecture */}
+      {sousOnglet === 'fiche' && (<>
+      <GrilleJeu />
       {/* v27 §2 (recette S17) : les capacités quittent la Feuille — elles vivent en ⚔ Combat */}
       {/* v27 §2 (recette S13) : équipements possédés — armes + modules installés,
           avec filtre par type ; le catalogue à acheter reste en ⚒ Équipement. */}
@@ -234,6 +331,7 @@ export default function FeuillePage() {
           <IdentitePage />
         </Accordion>
       </div>
+      </>)}
     </main>
   );
 }

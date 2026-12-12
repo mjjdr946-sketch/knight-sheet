@@ -83,6 +83,24 @@ export default function EquipementPage() {
 
   const exec = (fn: () => { ok: boolean; message: string }) => setMessage(fn().message);
 
+  // v29 LOT 4 (kit) : DEUX SOUS-ONGLETS — Mon Armure (modules ON/OFF, coûts PE)
+  // / Armurerie (recherche + filtres catégorie + rareté en carrousel)
+  const [sousOngletEquip, setSousOngletEquip] = useState<'armure' | 'armurerie'>('armure');
+  const barreOngletsEquip = (
+    <div className="chanfrein flex overflow-hidden border border-zinc-700 bg-zinc-950 text-xs font-bold uppercase tracking-widest">
+      {([['armure', 'Mon Armure'], ['armurerie', 'Armurerie']] as const).map(([cle, libelle]) => (
+        <button
+          key={cle}
+          type="button"
+          onClick={() => setSousOngletEquip(cle)}
+          className={`min-h-[48px] flex-1 ${sousOngletEquip === cle ? 'bg-[#F5B82E] text-black' : 'text-zinc-400 active:bg-zinc-800'}`}
+        >
+          {libelle}
+        </button>
+      ))}
+    </div>
+  );
+
   // IT. 22 §7 : boutons de filtre par catégorie (armes de contact / armes de tir)
   const boutonsFiltre = (
     <div className="flex gap-1.5">
@@ -100,14 +118,15 @@ export default function EquipementPage() {
   );
 
   // v27 §5 (recette S21) : filtre par RARETÉ — standard / avancé / rare / Table Ronde.
+  // v29 LOT 4 (kit) : rareté en CARROUSEL HORIZONTAL (puces qui défilent).
   const boutonsRarete = (
-    <div className="flex gap-1.5">
+    <div className="flex gap-1.5 overflow-x-auto pb-1">
       {(['toutes', 'standard', 'avance', 'rare', 'prestige'] as const).map((r) => (
         <button
           key={r}
           type="button"
           onClick={() => setRareteFiltre(r)}
-          className={`min-h-[44px] flex-1 rounded-lg border px-2 text-xs ${rareteFiltre === r ? 'border-amber-600 bg-amber-600/10 text-amber-400' : 'border-zinc-700 text-zinc-400'}`}
+          className={`min-h-[44px] shrink-0 rounded-full border px-3 text-xs ${rareteFiltre === r ? 'border-amber-600 bg-amber-600/10 text-amber-400' : 'border-zinc-700 text-zinc-400'}`}
         >
           {r === 'toutes' ? 'Toutes' : r === 'standard' ? 'Standard' : r === 'avance' ? 'Avancé' : r === 'rare' ? 'Rare' : 'Table Ronde'}
         </button>
@@ -117,6 +136,10 @@ export default function EquipementPage() {
 
   return (
     <div className="space-y-4">
+      {barreOngletsEquip}
+      {/* v29 LOT 4 : les filtres/recherche appartiennent à l'ARMURERIE */}
+      {sousOngletEquip === 'armurerie' && (
+      <>
       {/* PG disponibles + recherche */}
       <div className="flex items-center gap-2">
         <span className="rounded-lg border border-neon-gold/50 bg-neon-gold/10 px-3 py-1.5 text-sm font-bold text-neon-gold">{character.gloire} PG</span>
@@ -136,7 +159,12 @@ export default function EquipementPage() {
           {message}
         </p>
       )}
+      </>
+      )}
 
+      {/* ─── v29 LOT 4 : SOUS-ONGLET « MON ARMURE » — modules ON/OFF, coûts PE ── */}
+      {sousOngletEquip === 'armure' && (
+      <>
       {/* ─── 1. Mon armure (prompt v17 §1) ─────────────────────────── */}
       <Accordion titre="Mon armure" compteur={character.modules.length} ouvertParDefaut accent="cyan">
         <div className="space-y-2">
@@ -161,7 +189,12 @@ export default function EquipementPage() {
           <p className="text-[11px] text-zinc-600">Changer de méta-armure : section dédiée ci-dessous (modale de confirmation).</p>
         </div>
       </Accordion>
+      </>
+      )}
 
+      {/* ─── SOUS-ONGLET « ARMURERIE » (suite) ─────────────────────────── */}
+      {sousOngletEquip === 'armurerie' && (
+      <>
       {/* ─── v29 LOT 1 §4 : VESTIAIRE — armements déjà acquis, VISIBLES EN TÊTE.
            Source UNIQUE : le catalogue filtré par `possedees` (pas de liste
            dupliquée — la règle « possedee vit DANS le catalogue » est conservée). */}
@@ -479,6 +512,8 @@ export default function EquipementPage() {
             </div>
           </div>
         </div>
+      )}
+      </>
       )}
     </div>
   );

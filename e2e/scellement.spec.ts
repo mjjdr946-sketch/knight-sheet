@@ -127,6 +127,8 @@ test('IT. 22 §7 : XP → achat → Équiper → l’arme apparaît dans Combat 
   );
   await page.goto('/personnage/feuille');
   await ficheChargee;
+  // v29 LOT 4 : le widget XP/PG vit dans le sous-onglet « Évolution & Réglages »
+  await page.getByRole('button', { name: 'Évolution & Réglages' }).click();
   // l'alert() natif de la Feuille bloque le test — l'accepter automatiquement
   page.on('dialog', (dialog) => dialog.accept());
   const inputXP = page.locator('input[type=number]').first();
@@ -151,7 +153,9 @@ test('IT. 22 §7 : XP → achat → Équiper → l’arme apparaît dans Combat 
     .toBe(15);
 
   // Équipement : acheter le Couteau de combat (15 PG) → gloire 0
+  // (v29 LOT 4 : le catalogue vit dans le sous-onglet « Armurerie »)
   await page.goto('/personnage/equipement');
+  await page.getByRole('button', { name: 'Armurerie' }).click();
   await page.getByRole('button', { name: /Catalogue d'armes/ }).click();
   await page.getByRole('button', { name: /Acheter 15 PG/ }).first().click();
 
@@ -271,7 +275,9 @@ test('it. 24 §1 : déverrouiller → 🔒 Sceller → la fiche redevient scell�
   await page.waitForURL((u) => u.pathname === '/', { timeout: 30_000 });
 
   // Feuille scellée : bouton ⊡ Déverrouiller visible, PAS de bouton Sceller
+  // (v29 LOT 4 : le scellement vit dans « Évolution & Réglages »)
   await page.goto('/personnage/feuille');
+  await page.getByRole('button', { name: 'Évolution & Réglages' }).click();
   await expect(page.getByText('⊘ scellée')).toBeVisible();
   await expect(page.getByRole('button', { name: '⊘ Sceller la fiche' })).toHaveCount(0);
 

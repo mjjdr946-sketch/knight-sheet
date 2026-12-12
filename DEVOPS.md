@@ -357,3 +357,32 @@ référence de persistance.
 Garde : `v29-lot3-combat-des.test.ts` (13 gardes + 3 scénarios moteur) ·
 **410 tests verts** · **10 E2E verts** (ops-opposition mis à jour sur le
 switch/stepper/bottom-sheet) · tsc strict ✓ · aucune logique métier changée.
+
+## v29 LOT 4 — Feuille + Équipement en 2 sous-onglets (kit UI/UX)
+
+**Feuille** :
+- Barre chanfreinée : « **Fiche de jeu** » (défaut) / « **Évolution & Réglages** »
+  (onglet actif = Or Camelot plein, texte noir).
+- **Fiche de jeu** : grille de jeu — dérivées (Déf/Réa/Init/CdF/Contacts) +
+  **5 ASPECTS en grilles 3 col**, chaque trait affiché avec **badge OD**
+  (diode cyan + niveau) ; **TAP sur une carac → lanceur de dés PRÉ-REMPLI**
+  (/personnage/des?base=X — lecture URL locale, zéro endpoint) ; ensuite
+  Équipements possédés (LOT 1 : filtre tir→distance, équiper/déséquiper),
+  armure en lecture seule, Personnage, Identité.
+- **Évolution & Réglages** : scellement (Sceller/Déverrouiller + modales),
+  cinématique, widget XP/PG + journal, valeur du chevalier — **XpWidget en
+  TOAST discret (plus d'alert())**.
+- Dés : lit `?base=X` pour préremplir le slot BASE.
+
+**Équipement** :
+- Barre chanfreinée : « **Mon Armure** » (défaut) / « **Armurerie** ».
+- **Mon Armure** : état de l'armure + **modules ON/OFF avec coûts PE**
+  (activerModule — même action store que Combat).
+- **Armurerie** : recherche textuelle + filtres catégorie + **rareté en
+  CARROUSEL horizontal** (puces rondes shrink-0) ; Vestiaire en tête (LOT 1) ;
+  Catalogue armes + modules ; **Changer de méta-armure + Devenir Necromancer
+  TOUJOURS EN DERNIER** (LOT 1 §4 conservé, ordre vérifié par test).
+
+Garde : `v29-lot4-feuille-equipement.test.ts` (9 gardes) · **417 tests verts**
+· **10 E2E verts** (scellement + achat mis à jour sur les nouveaux sous-onglets)
+· tsc strict ✓ · build ✓ · aucune modif modèle de données ni endpoint.

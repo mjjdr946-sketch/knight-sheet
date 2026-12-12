@@ -5,7 +5,7 @@
  * 2 traits + OD inclus ; difficulté libre ; exploit/échec critique détectés.
  * Toucher = réussites strictement > difficulté (mécanique p.76-78).
  */
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { useShake, activerGyroscope } from '../use-shake';
 import { lancerDes, compterReussites, estExploit, estEchecCritique } from '@/engine/dice';
 import { useCharacterStore } from '@/store/characterStore';
@@ -65,6 +65,13 @@ export default function DesPage() {
     </select>
   );
   const [difficulte, setDifficulte] = useState(2);
+  // v29 LOT 4 (kit) : TAP CARAC sur la Feuille → lanceur PRÉ-REMPLI
+  // (/personnage/des?base=X — lecture locale de l'URL, zéro endpoint)
+  useEffect(() => {
+    const baseUrl = new URLSearchParams(window.location.search).get('base') as TraitId | null;
+    if (baseUrl && character.traits[baseUrl] !== undefined) changerBase(baseUrl);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // v29 LOT 3 (kit) : FAVORIS EN TÊTE — les combos favorisés (★) se rechargent
   // d'un tap ; toast discret (jamais alert()).
   const [toast, setToast] = useState('');
