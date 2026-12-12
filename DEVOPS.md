@@ -287,3 +287,31 @@ Règle d'or respectée : AUCUNE modif de modèle de données ni d'endpoints.
 **393 tests verts** (9 nouveaux) · **10 E2E verts** · sync.ts / scellement /
 garde API intacts · matrice QA v28 (Q1-Q14) et recette 8 points toujours la
 référence de persistance.
+
+## v29 LOT 2 — Fondations « Visière » + Shell global (kit UI/UX)
+
+- **Fondations** : 3 polices via next/font (Chakra Petch display · Inter corps ·
+  JetBrains Mono chiffres `.chiffres` + tabular-nums) ; tokens Visière posés
+  dans la base (`--bg-main #07090D`, panneaux `#10151E`, contrôles `#161D29`,
+  `--gold-camelot #F5B82E`) — l'accent reste porté par data-theme (thèmes
+  d'armure) ; habillage CRT v28 PURGÉ (scanlines, vignette, grille-arcade,
+  panneau-borne, rivets → remplacés par .micro-grille 3,5 %, .panneau,
+  .chanfrein, .hud-brackets) ; CTA primaire = Or Camelot PLEIN texte noir
+  (WCAG AA) ; Lucide branché (lucide-react), zéro émoji système dans TabBar/
+  GaugeBar, glyphes anti-tofu v28 retirés.
+- **Slim HUD** (~92px) : rangée 1 identité compacte (nom · classe · palier,
+  icône Lucide si scellée, menu compte) ; rangée 2 = 4 jauges PS/PA/PE/ESP en
+  1 TAP → tiroir (bottom sheet) avec réglage +/− complet — Héroïsme rejoint le
+  tiroir ESP ; badge doré **+N** sur dépassement (cur > max) ; bouton
+  « Encaisser » ouvre le calculateur à APERÇU LIVE : moteur PUR `applyDamage`
+  → Brut − CdF → PA encaissés → débordement PS + secousse tranches de 5 +
+  prévision PA/PS, **toggle Perce-armure** (PA ignorés) ; application via
+  `subirDegats` (mécanique inchangée) ; en-tête allégé « Bienvenue » conservé
+  pour les comptes sans fiche ; dérivées conservées sur ≥1024px.
+- **Barre nav** : h-16 (64px) + `env(safe-area-inset-bottom)` ; **filet
+  supérieur OR #F5B82E** sur l'onglet actif (au lieu du liseré cyan) ;
+  icônes Lucide (Home/ScrollText/Swords/Dices/Backpack) ; **fix état grisé
+  d'Équipement** : l'onglet est actif sur /personnage/materiel (redirect) ET
+  /personnage/equipement.
+- Garde : `v29-lot2-visiere-fondations.test.ts` (10 gardes) remplace la garde
+  CRT v28 (`v28-e9-design-crt.test.ts` SUPPRIMÉ — Direction A purgée).

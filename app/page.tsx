@@ -153,12 +153,8 @@ export default function AccueilPage() {
   }
   if (fiches.length === 0) {
     return (
-      <main className="grille-arcade mx-auto flex h-dvh max-w-md lg:max-w-2xl flex-col items-center justify-center gap-4 px-3">
-        <section className="panneau-borne relative w-full max-w-sm p-6 text-center">
-          <span className="rivet left-2 top-2" aria-hidden />
-          <span className="rivet right-2 top-2" aria-hidden />
-          <span className="rivet bottom-2 left-2" aria-hidden />
-          <span className="rivet bottom-2 right-2" aria-hidden />
+      <main className="micro-grille mx-auto flex h-dvh max-w-md lg:max-w-2xl flex-col items-center justify-center gap-4 px-3">
+        <section className="panneau chanfrein relative w-full max-w-sm p-6 text-center">
           <p className="font-display text-xl text-neon-cyan">Knight</p>
           <p className="mt-2 text-center text-sm text-zinc-400">
             Ce compte n'a pas encore de chevalier. Crée ton premier chevalier avec l'assistant (10 étapes).
@@ -173,12 +169,8 @@ export default function AccueilPage() {
   }
 
   return (
-    <main className="grille-arcade mx-auto max-w-md lg:max-w-2xl space-y-4 px-3 pb-10 pt-8">
-      <header className="panneau-borne relative p-4 text-center">
-        <span className="rivet left-2 top-2" aria-hidden />
-        <span className="rivet right-2 top-2" aria-hidden />
-        <span className="rivet bottom-2 left-2" aria-hidden />
-        <span className="rivet bottom-2 right-2" aria-hidden />
+    <main className="micro-grille mx-auto max-w-md lg:max-w-2xl space-y-4 px-3 pb-10 pt-8">
+      <header className="panneau chanfrein relative p-4 text-center">
         <h1 className="font-display text-2xl text-neon-cyan">Knight</h1>
         <p className="mt-1 text-sm text-zinc-500">Mes chevaliers</p>
       </header>
@@ -191,7 +183,7 @@ export default function AccueilPage() {
           return (
             <li
               key={id}
-              className="surface-carte rounded-xl border p-3"
+              className="panneau rounded-xl border p-3"
               style={{ borderColor: `${accent}66`, boxShadow: `0 0 12px ${accent}22` }}
             >
               <div className="flex items-center justify-between">

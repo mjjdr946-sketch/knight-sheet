@@ -1,5 +1,12 @@
 import type { Metadata, Viewport } from 'next';
+import { Chakra_Petch, Inter, JetBrains_Mono } from 'next/font/google';
 import './globals.css';
+
+// v29 LOT 2 (kit UI/UX) : les 3 polices de l'identité — Chakra Petch
+// (display), Inter (corps), JetBrains Mono (chiffres, tabular-nums).
+const chakraPetch = Chakra_Petch({ subsets: ['latin'], weight: ['500', '600', '700'], variable: '--font-display' });
+const inter = Inter({ subsets: ['latin'], variable: '--font-body' });
+const jetbrainsMono = JetBrains_Mono({ subsets: ['latin'], weight: ['500', '700'], variable: '--font-mono-chiffres' });
 
 export const metadata: Metadata = {
   title: 'Knight — Feuille de personnage',
@@ -36,11 +43,11 @@ const scriptAntiFlash = `(function(){
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="fr" suppressHydrationWarning>
+    <html lang="fr" suppressHydrationWarning className={`${chakraPetch.variable} ${inter.variable} ${jetbrainsMono.variable}`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: scriptAntiFlash }} />
       </head>
-      <body className="scanlines vignette-crt">{children}</body>
+      <body>{children}</body>
     </html>
   );
 }
