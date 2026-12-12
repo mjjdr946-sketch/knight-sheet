@@ -371,6 +371,16 @@ export const useCharacterStore = create<CharacterStore>()(
         (Object.keys(base.aspects) as AspectId[]).forEach((a) => { base.aspects[a] = 2; });
         (Object.keys(base.traits) as TraitId[]).forEach((tr) => { base.traits[tr] = 1; });
         base.conditions = [];
+        // v29 LOT 1 §1 (recette NunnuN) : les motivations par DÉFAUT sont
+        // « À décider avec le MJ » — les textes de l'EXEMPLE (personnageExemple)
+        // n'appartenaient pas au nouveau joueur. Champs libres éditables ensuite
+        // sur la Feuille (onglet Identité) ; le vœu du blason (p.126) s'ajoute
+        // à son étape.
+        base.identite.motivations = [
+          { type: 'majeure', texte: 'À décider avec le MJ' },
+          { type: 'mineure', texte: 'À décider avec le MJ' },
+          { type: 'mineure', texte: 'À décider avec le MJ' },
+        ];
         set({ wizardDraft: base, wizardDraftCompte: proprietaire });
       },
       majWizardStep: (etape: number) => { set({ wizardStep: etape }); },

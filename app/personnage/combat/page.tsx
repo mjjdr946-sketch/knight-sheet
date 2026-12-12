@@ -661,9 +661,10 @@ export default function CombatPage() {
         </div>
       </Accordion>
 
-      {/* ─── Mode 2 : LE PALADIN ENCAISSE ───────────────────────────── */}
-      <section className="rounded-xl border border-red-900/40 bg-zinc-900/70 p-3">
-        <h2 className="font-display mb-2 text-xs uppercase tracking-widest text-red-300">◈ Le {libelleClasse} encaisse</h2>
+      {/* ─── Mode 2 : LE {CLASSE} ENCAISSE — v29 LOT 1 §3 : replié par défaut
+           (les joueurs n'ouvrent qu'encaisser ; la recette S8 reste jouable
+           en déroulant). ─────────────────────────────────────────────────── */}
+      <Accordion titre={`◈ Le ${libelleClasse} encaisse`} accent="gold" sousTitre="dégâts → CdF → PA tranches 5 → PS">
         <div className="space-y-2">
           <div className="flex items-center gap-2">
             <label htmlFor="degats" className="w-24 text-xs text-zinc-400">Dégâts</label>
@@ -734,7 +735,7 @@ export default function CombatPage() {
             </button>
           )}
         </div>
-      </section>
+      </Accordion>
 
       {/* ─── Historique des jets de la phase (replié) ───────────────── */}
       <Accordion titre="Historique des jets" compteur={historique.length} accent="cyan">

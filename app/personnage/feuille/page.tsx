@@ -9,6 +9,7 @@ import AttributsPage from '../attributs/page';
 import IdentitePage from '../identite/page';
 import Accordion from '../../../components/ui/Accordion';
 import { useCharacterStore } from '@/store/characterStore';
+import { validerEquipement } from '@/engine/equipement';
 import { useCinematique } from '../../../components/ui/ResultatAnime';
 import { valeurChevalier, palierPuissance } from '@/engine/stats';
 
@@ -82,8 +83,11 @@ export default function FeuillePage() {
   const [modalDeverrouiller, setModalDeverrouiller] = useState(false);
   const [modalSceller, setModalSceller] = useState(false);
   const character = useCharacterStore((s) => s.character);
-  // v27 §2 (recette S13) : filtre par type des équipements possédés
+  // v29 LOT 1 §2 : filtre par type des équipements possédés
   const [filtreEquip, setFiltreEquip] = useState<'tous' | 'contact' | 'tir' | 'modules'>('tous');
+  // v29 LOT 1 §2 : retour d'action équiper/déséquiper VISIBLE depuis la Feuille
+  const equiperArme = useCharacterStore((s) => s.equiperArme);
+  const [messageEquip, setMessageEquip] = useState('');
   return (
     <main className="mx-auto max-w-md lg:max-w-2xl px-3 pb-24 pt-4">
       <h1 className="font-display mb-3 text-xl text-neon-cyan">
@@ -160,6 +164,12 @@ export default function FeuillePage() {
           avec filtre par type ; le catalogue à acheter reste en ⚒ Équipement. */}
       <div className="space-y-3">
         <Accordion titre="Équipements possédés" compteur={character.armes.length + character.modules.length} accent="cyan">
+          {/* v29 LOT 1 §2 : bandeau de retour équiper/déséquiper (visible, collant) */}
+          {messageEquip && (
+            <p role="status" className="sticky top-0 z-10 rounded-lg border border-neon-cyan/40 bg-zinc-950/95 p-2 text-xs text-neon-cyan">
+              {messageEquip}
+            </p>
+          )}
           <div className="space-y-2">
             <div className="flex gap-1.5">
               {(['tous', 'contact', 'tir', 'modules'] as const).map((f) => (
@@ -169,10 +179,35 @@ export default function FeuillePage() {
                 </button>
               ))}
             </div>
-            {character.armes.filter((a) => filtreEquip === 'tous' || filtreEquip === a.type).map((a) => (
+            // v29 LOT 1 §2 (bug recette) : filtre « tir » ↔ type 'distance' (mapping du modèle)
+            {character.armes.filter((a) => filtreEquip === 'tous' || a.type === (filtreEquip === 'tir' ? 'distance' : filtreEquip)).map((a) => (
               <div key={a.id} className="flex items-center justify-between rounded-lg border border-zinc-800 bg-zinc-900/60 px-2.5 py-1.5">
-                <p className="text-xs text-white">{a.nom}</p>
-                <span className={`text-[10px] uppercase ${a.equipee ? 'text-neon-cyan' : 'text-zinc-500'}`}>{a.equipee ? 'équipée' : 'réserve'}</span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs text-white">{a.nom}</p>
+                  <span className={`text-[10px] uppercase ${a.equipee ? 'text-neon-cyan' : 'text-zinc-500'}`}>{a.equipee ? 'équipée' : 'réserve'}</span>
+                </div>
+                {/* v29 LOT 1 §2 : équiper/déséquiper DEPUIS la Feuille — MÊME action
+                    store que l'Équipement (equiperArme + valider multi-mains p.87,
+                    FAQ p.453) : refus explicite « Équipement impossible — … ». */}
+                <div className="flex gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (a.equipee) {
+                        const ok = equiperArme(a.id, false);
+                        setMessageEquip(ok ? `${a.nom} déséquipée` : 'Déséquipement impossible');
+                      } else {
+                        const v = validerEquipement(character, { ...a, equipee: true });
+                        if (!v.ok) { setMessageEquip(`Équipement impossible — ${v.raison ?? 'mains occupées'}`); return; }
+                        const ok = equiperArme(a.id, true);
+                        setMessageEquip(ok ? `${a.nom} équipée` : 'Équipement impossible');
+                      }
+                    }}
+                    className="min-h-[44px] rounded-lg bg-neon-cyan/15 px-2.5 text-[11px] text-neon-cyan active:bg-neon-cyan/25"
+                  >
+                    {a.equipee ? 'Déséquiper' : 'Équiper'}
+                  </button>
+                </div>
               </div>
             ))}
             {(filtreEquip === 'tous' || filtreEquip === 'modules') && character.modules.map((m) => (

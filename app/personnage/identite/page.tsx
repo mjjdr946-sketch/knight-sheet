@@ -140,16 +140,34 @@ export default function IdentitePage() {
         </label>
       </section>
 
-      {/* ─── Motivations (replié) ───────────────────────────────────── */}
+      {/* ─── Motivations (replié) — v29 LOT 1 §1 : champs LIBRES éditables
+           (les défauts « À décider avec le MJ » sont remplacables ici) ───── */}
       <Accordion titre="Motivations" compteur={character.identite.motivations.length} accent="gold">
-        <ul className="space-y-1.5">
-          {character.identite.motivations.map((m, i) => (
-            <li key={i} className={`rounded-lg border px-2.5 py-2 text-xs ${m.type === 'majeure' ? 'border-neon-gold/40 text-neon-gold' : 'border-zinc-800 text-zinc-300'}`}>
-              <span className="mr-1.5 text-xs uppercase">{m.type}</span>{m.texte}
-            </li>
-          ))}
-        </ul>
-        <p className="mt-1 text-xs text-zinc-600">1 majeure + 3 mineures (vœu du blason inclus) · motivation accomplie = +1D6 espoir (p.127)</p>
+        <div className="space-y-2">
+          {(['majeure', 'mineure', 'mineure'] as const).map((type, i) => {
+            const existante = character.identite.motivations.filter((m) => m.type === type)[i];
+            return (
+              <label key={`${type}-${i}`} className="block">
+                <span className="mb-0.5 block text-[11px] uppercase text-zinc-500">
+                  Motivation {type}{type === 'mineure' ? ` ${i + 1}` : ''}
+                </span>
+                <input
+                  type="text"
+                  value={existante?.texte ?? ''}
+                  placeholder="À décider avec le MJ"
+                  onChange={(e) => {
+                    const texte = e.target.value;
+                    const autres = character.identite.motivations.filter((m) => m !== existante);
+                    if (texte.trim()) autres.push({ type, texte });
+                    majIdentite({ motivations: autres });
+                  }}
+                  className="min-h-[48px] w-full rounded-lg border border-zinc-700 bg-zinc-950 px-2 text-sm text-white"
+                />
+              </label>
+            );
+          })}
+        </div>
+        <p className="mt-1 text-xs text-zinc-600">1 majeure + mineures (vœu du blason inclus) · motivation accomplie = +1D6 espoir (p.127)</p>
       </Accordion>
 
       {/* ─── État & soins lourds (p.90-91) ──────────────────────────── */}

@@ -21,7 +21,7 @@ export default function AccueilPage() {
   const character = useCharacterStore((s) => s.character);
   const actifId = useCharacterStore((s) => s.actifId);
   const autresFiches = useCharacterStore((s) => s.autresFiches);
-  const dupliquerFiche = useCharacterStore((s) => s.dupliquerFiche);
+  // v29 LOT 1 §0 : le bouton Dupliquer est retiré des cartes (regroupé dans le menu ⋮ au LOT 5)
   const supprimerFiche = useCharacterStore((s) => s.supprimerFiche);
   const chargerFiche = useCharacterStore((s) => s.chargerFiche);
   const remplacerPersonnage = useCharacterStore((s) => s.remplacerPersonnage);
@@ -216,28 +216,8 @@ export default function AccueilPage() {
                   Jouer
                 </button>
               </div>
+              {/* v29 LOT 1 §0 : Exporter/Dupliquer masqués — regroupés dans le menu ⋮ au LOT 5 */}
               <div className="mt-2 flex gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => dupliquerFiche(id)}
-                  className="min-h-[48px] flex-1 rounded-lg border border-zinc-700 text-xs text-zinc-400 active:bg-zinc-800"
-                >
-                  Dupliquer
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const blob = new Blob([JSON.stringify(fiche, null, 2)], { type: 'application/json' });
-                    const a = document.createElement('a');
-                    a.href = URL.createObjectURL(blob);
-                    a.download = `knight-${fiche.nom.replace(/\s+/g, '-').toLowerCase()}.json`;
-                    a.click();
-                    URL.revokeObjectURL(a.href);
-                  }}
-                  className="min-h-[48px] flex-1 rounded-lg border border-zinc-700 text-xs text-zinc-400 active:bg-zinc-800"
-                >
-                  Exporter
-                </button>
                 <button
                   type="button"
                   onClick={() => setSuppressionEnCours({ id: fiche.id, cle: id, nom: fiche.nom })}

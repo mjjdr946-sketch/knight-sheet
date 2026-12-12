@@ -64,7 +64,9 @@ export default function EquipementPage() {
   const [necroEnAttente, setNecroEnAttente] = useState(false);
 
   const armesFiltrees = catalogueArmes
-    .filter((a) => categorieFiltre === 'toutes' || a.type === categorieFiltre)
+    // v29 LOT 1 §2 (bug recette) : le filtre « tir » correspond au type 'distance'
+    // du modèle — l'égalité brute a.type === 'tir' ne renvoyait JAMAIS rien
+    .filter((a) => categorieFiltre === 'toutes' || a.type === (categorieFiltre === 'tir' ? 'distance' : categorieFiltre))
     .filter((a) => sousCategorie === 'toutes' || sousCategorieArme(a) === sousCategorie)
     .filter((a) => {
       const tableRonde = ARMES_PRESTIGE.some((p) => p.id === a.id);
@@ -160,72 +162,31 @@ export default function EquipementPage() {
         </div>
       </Accordion>
 
-      {/* ─── 1-bis. Changer de méta-armure (v27 §5, recette S23) ────────── */}
-      {/* Le changement QUITTE la Feuille et vit ICI — modale de confirmation
-          avec la liste PRÉCISE des resets (règles p.129-131). */}
-      <Accordion titre="Changer de méta-armure" accent="gold" sousTitre="changement rare, soumis au MJ (p.129-131)">
-        <div className="flex flex-wrap gap-1.5">
-          {NOMS_ARMURES.map((a) => (
-            <button
-              key={a.id}
-              type="button"
-              onClick={() => setArmureEnAttente(a.id)}
-              disabled={character.metaArmor.modele === a.id}
-              className={`min-h-[44px] rounded-lg border px-2.5 text-xs ${
-                character.metaArmor.modele === a.id ? 'border-neon-cyan text-neon-cyan' : 'border-zinc-700 text-zinc-300'
-              }`}
-            >
-              {a.nom}{character.metaArmor.modele === a.id ? ' (portée)' : ''}
-            </button>
-          ))}
+      {/* ─── v29 LOT 1 §4 : VESTIAIRE — armements déjà acquis, VISIBLES EN TÊTE.
+           Source UNIQUE : le catalogue filtré par `possedees` (pas de liste
+           dupliquée — la règle « possedee vit DANS le catalogue » est conservée). */}
+      <Accordion titre="Vestiaire — armements acquis" compteur={armesFiltrees.filter((a) => possedees.has(a.nom)).length} accent="cyan">
+        <div className="space-y-1.5">
+          {armesFiltrees.filter((a) => possedees.has(a.nom)).map((a) => {
+            const instanceInv = character.armes.find((ar) => ar.nom === a.nom);
+            const dejaEquipee = !!instanceInv?.equipee;
+            return (
+              <div key={a.id} className="flex items-center justify-between rounded-lg border border-zinc-800 bg-zinc-900/60 px-2.5 py-2">
+                <div>
+                  <p className="text-xs text-white">{a.nom}</p>
+                  <p className="text-[10px] text-zinc-500">{a.degats.nombre}D6+{a.degats.bonus} · {a.violence.nombre}D6+{a.violence.bonus} · {a.portee}</p>
+                </div>
+                <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${dejaEquipee ? 'bg-neon-cyan/15 text-neon-cyan' : 'border border-zinc-700 text-zinc-500'}`}>
+                  {dejaEquipee ? 'ACTIF' : 'réserve'}
+                </span>
+              </div>
+            );
+          })}
+          {armesFiltrees.filter((a) => possedees.has(a.nom)).length === 0 && (
+            <p className="text-xs text-zinc-600">Aucun armement acquis — le catalogue ci-dessous est le magasin.</p>
+          )}
         </div>
-        <p className="mt-1 text-[11px] text-zinc-600">
-          Un changement remet à zéro : jauges max, OD de base, capacités actives, modules slotés (p.130).
-          PG cumulés, identité et armes de l'inventaire sont conservés.
-        </p>
       </Accordion>
-
-      {/* ─── 1-ter. Transition Necromancer (annexe e v27 + E6 v28) ──────── */}
-      {/* Armure Sarcophage — transformation DÉFINITIVE (2038 p.21) : la modale
-          de confirmation s'ouvre AVANT toute application. */}
-      {character.metaArmor.modele !== 'necromancer' && (
-        <button
-          type="button"
-          onClick={() => setNecroEnAttente(true)}
-          className="min-h-[48px] w-full rounded-lg border border-fuchsia-900/60 bg-fuchsia-950/30 text-xs font-semibold uppercase tracking-widest text-fuchsia-300 active:bg-fuchsia-900/40"
-        >
-          ☠ Devenir Necromancer — investir l'Armure Sarcophage (2038 p.21, irréversible)
-        </button>
-      )}
-
-      {/* Modale de confirmation du changement de méta-armure (S23) */}
-      {armureEnAttente && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal>
-          <div className="w-full max-w-sm space-y-3 rounded-xl border border-zinc-700 bg-zinc-950 p-4">
-            <p className="font-display text-sm text-neon-gold">Changer de méta-armure ?</p>
-            <p className="text-xs text-zinc-300">
-              L'armure actuelle devient <b className="text-white">{META_ARMURES[armureEnAttente]?.modele ?? armureEnAttente}</b>. Sera remis à zéro / recalculé :
-            </p>
-            <ul className="list-disc space-y-0.5 pl-4 text-[11px] text-zinc-500">
-              <li>Jauges max : PA {META_ARMURES[armureEnAttente]?.paTotal} · PE {META_ARMURES[armureEnAttente]?.peTotal}</li>
-              <li>Overdrives → OD de base de la nouvelle armure</li>
-              <li>Capacités spécifiques de l'ancienne armure — désactivées</li>
-              <li>Modules slotés — déséquipés (slots différents)</li>
-            </ul>
-            <p className="text-[11px] text-zinc-500">✓ Conservé : PG cumulés, identité, armes de l'inventaire.</p>
-            <div className="grid grid-cols-2 gap-2">
-              <button type="button" onClick={() => setArmureEnAttente(null)}
-                className="min-h-[48px] rounded-lg border border-zinc-700 text-xs text-zinc-300 active:bg-zinc-800">
-                Annuler
-              </button>
-              <button type="button" onClick={() => { changerArmure(armureEnAttente); setArmureEnAttente(null); setMessage(`Méta-armure changée : ${META_ARMURES[armureEnAttente]?.modele ?? armureEnAttente}`); }}
-                className="min-h-[48px] rounded-lg bg-neon-gold/20 text-xs font-bold text-neon-gold active:bg-neon-gold/30">
-                Confirmer le changement
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* ─── 2. Catalogue d'armes (prompt v17 §1) ─────────────────────── */}
       <Accordion titre="Catalogue d'armes" compteur={armesFiltrees.length} accent="cyan">
@@ -408,6 +369,73 @@ export default function EquipementPage() {
           <p className="text-[11px] text-zinc-600">Table Ronde à 500 PG — aucun slot ; synergie si tous les modules d'un blason (2038 p.26).</p>
         </div>
       </Accordion>
+      {/* ─── 1-bis. Changer de méta-armure (v27 §5, recette S23) ────────── */}
+      {/* Le changement QUITTE la Feuille et vit ICI — modale de confirmation
+          avec la liste PRÉCISE des resets (règles p.129-131). */}
+      <Accordion titre="Changer de méta-armure" accent="gold" sousTitre="changement rare, soumis au MJ (p.129-131)">
+        <div className="flex flex-wrap gap-1.5">
+          {NOMS_ARMURES.map((a) => (
+            <button
+              key={a.id}
+              type="button"
+              onClick={() => setArmureEnAttente(a.id)}
+              disabled={character.metaArmor.modele === a.id}
+              className={`min-h-[44px] rounded-lg border px-2.5 text-xs ${
+                character.metaArmor.modele === a.id ? 'border-neon-cyan text-neon-cyan' : 'border-zinc-700 text-zinc-300'
+              }`}
+            >
+              {a.nom}{character.metaArmor.modele === a.id ? ' (portée)' : ''}
+            </button>
+          ))}
+        </div>
+        <p className="mt-1 text-[11px] text-zinc-600">
+          Un changement remet à zéro : jauges max, OD de base, capacités actives, modules slotés (p.130).
+          PG cumulés, identité et armes de l'inventaire sont conservés.
+        </p>
+      </Accordion>
+
+      {/* ─── 1-ter. Transition Necromancer (annexe e v27 + E6 v28) ──────── */}
+      {/* Armure Sarcophage — transformation DÉFINITIVE (2038 p.21) : la modale
+          de confirmation s'ouvre AVANT toute application. */}
+      {character.metaArmor.modele !== 'necromancer' && (
+        <button
+          type="button"
+          onClick={() => setNecroEnAttente(true)}
+          className="min-h-[48px] w-full rounded-lg border border-fuchsia-900/60 bg-fuchsia-950/30 text-xs font-semibold uppercase tracking-widest text-fuchsia-300 active:bg-fuchsia-900/40"
+        >
+          ☠ Devenir Necromancer — investir l'Armure Sarcophage (2038 p.21, irréversible)
+        </button>
+      )}
+
+      {/* Modale de confirmation du changement de méta-armure (S23) */}
+      {armureEnAttente && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal>
+          <div className="w-full max-w-sm space-y-3 rounded-xl border border-zinc-700 bg-zinc-950 p-4">
+            <p className="font-display text-sm text-neon-gold">Changer de méta-armure ?</p>
+            <p className="text-xs text-zinc-300">
+              L'armure actuelle devient <b className="text-white">{META_ARMURES[armureEnAttente]?.modele ?? armureEnAttente}</b>. Sera remis à zéro / recalculé :
+            </p>
+            <ul className="list-disc space-y-0.5 pl-4 text-[11px] text-zinc-500">
+              <li>Jauges max : PA {META_ARMURES[armureEnAttente]?.paTotal} · PE {META_ARMURES[armureEnAttente]?.peTotal}</li>
+              <li>Overdrives → OD de base de la nouvelle armure</li>
+              <li>Capacités spécifiques de l'ancienne armure — désactivées</li>
+              <li>Modules slotés — déséquipés (slots différents)</li>
+            </ul>
+            <p className="text-[11px] text-zinc-500">✓ Conservé : PG cumulés, identité, armes de l'inventaire.</p>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => setArmureEnAttente(null)}
+                className="min-h-[48px] rounded-lg border border-zinc-700 text-xs text-zinc-300 active:bg-zinc-800">
+                Annuler
+              </button>
+              <button type="button" onClick={() => { changerArmure(armureEnAttente); setArmureEnAttente(null); setMessage(`Méta-armure changée : ${META_ARMURES[armureEnAttente]?.modele ?? armureEnAttente}`); }}
+                className="min-h-[48px] rounded-lg bg-neon-gold/20 text-xs font-bold text-neon-gold active:bg-neon-gold/30">
+                Confirmer le changement
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* v28 E5 : modale de description AGRANDIE et lisible — texte complet,
           jamais tronqué, lisible en mobile (≥16 px). */}
       {objetConsulte && (

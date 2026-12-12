@@ -253,3 +253,37 @@ validation avant implémentation.
 | Q12 | ⚒ : Devenir Necromancer | modale d'irréversibilité AVANT application ; Annuler → fiche intacte |
 | Q13 | Combat : bloc tours | aucun « Tour suivant » visible ; Carte du destin présente ; Reset combat → 1er tir Watchtower re-armé |
 | Q14 | Non-régression | 375 tests verts + 10 E2E verts après chaque livraison |
+
+## v29 LOT 1 — fixes recette (source : knight-lot-v29-uiux-assaut-recette.md §3)
+
+**Validé NunnuN, livré en 1 lot avant la refonte UI/UX « Visière ».**
+Règle d'or respectée : AUCUNE modif de modèle de données ni d'endpoints.
+
+- **§0 Accueil** : les comptes marqués « (test) » (mark-test-accounts.mjs) sont
+  masqués sur « Qui joue ? » (filtre liste + état vide sur les comptes VISIBLES) ;
+  les boutons Exporter/Dupliquer sont retirés des cartes (regroupés dans le
+  menu ⋮ au LOT 5) — Supprimer reste seul.
+- **§1 Wizard** : 2-3 lignes d'explication par étape (archétype, lames de tarot +
+  aide au choix, haut fait, blason, méta-armure, section, motivations) ;
+  popup de DÉTAIL au clic sur chaque valeur — le choix ne part qu'au bouton
+  « Choisir » (validation avant de continuer) ; motivations par défaut =
+  « À décider avec le MJ » (plus les textes de l'exemple), champs libres
+  éditables ensuite sur la Feuille (onglet Identité, majIdentite — garde
+  scellement standard).
+- **§2 Bugs** : filtre « Tir » corrigé sur les 2 écrans — cause : comparaison
+  brute `a.type === 'tir'` alors que le type du modèle est 'distance' (mapping
+  'tir' → 'distance' appliqué) ; équiper/déséquiper possible DEPUIS la Feuille
+  (même action store que l'Équipement : `equiperArme` + `validerEquipement`,
+  refus explicite « Équipement impossible — … », bandeau visible collant).
+- **§3 Combat** : le bloc encaissement vit dans un Accordion replié par
+  défaut (« ◈ Le {Classe} encaisse — dégâts → CdF → PA tranches 5 → PS ») ;
+  la mécanique (subirDegats) est inchangée.
+- **§4 Équipement** : accordéon « Vestiaire — armements acquis » EN TÊTE
+  (source unique = catalogue filtré `possedees` — aucune liste dupliquée,
+  badge ACTIF/réserve) ; « Changer de méta-armure » et « Devenir
+  Necromancer » déplacés en DERNIER (après Modules de prestige).
+
+**Garde de qualité** : `env -u PYTHONPATH` pour tests/serveurs · tsc strict ✓ ·
+**393 tests verts** (9 nouveaux) · **10 E2E verts** · sync.ts / scellement /
+garde API intacts · matrice QA v28 (Q1-Q14) et recette 8 points toujours la
+référence de persistance.

@@ -65,12 +65,15 @@ export default function QuiJouePage() {
       <div className="w-full space-y-2.5">
         {comptes === null ? (
           <p className="animate-pulse text-center text-sm text-zinc-500">Chargement…</p>
-        ) : comptes.length === 0 ? (
+        ) : comptes.filter((c) => !c.nom.includes('(test)')).length === 0 ? (
+          // v29 LOT 1 §0 : le message d'état vide compte les comptes VISIBLES
           <p className="text-center text-sm text-zinc-400">
             Aucun compte encore — crée le tien pour commencer.
           </p>
         ) : (
-          comptes.map((c) => (
+          // v29 LOT 1 §0 : les comptes marqués « (test) » (scripts/mark-test-accounts.mjs)
+          // sont masqués aux joueurs — le MJ y accède via sa console, pas via l'écran public.
+          comptes.filter((c) => !c.nom.includes('(test)')).map((c) => (
             <button
               key={c.id}
               type="button"

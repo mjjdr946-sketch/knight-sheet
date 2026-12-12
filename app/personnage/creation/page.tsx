@@ -235,6 +235,7 @@ export default function CreationPage() {
         return (
           <ChoixListe
             titre="Archétype (p.111-113)"
+            explication="L'archétype définit QUI est ton chevalier : il donne +1 dans deux de ses caractéristiques, appliqué immédiatement. Le choix ne sera plus modifiable après l'assistant — regarde le bonus de chaque option dans la popup de détail."
             items={ARCHETYPES.map((a) => ({ id: a.id, nom: a.nom, sous: a.bonus }))}
             actif={draft.archetypeId}
             onChoisir={(id) => maj((d) => {
@@ -250,6 +251,7 @@ export default function CreationPage() {
         return (
           <ChoixLames
             actives={draft.identite.cartes.map((c) => c.numero)}
+            explication="Les 5 lames du tarot racontent TON PASSÉ : chacune donne +1 aspect et des points dans ses caractéristiques, retenus à la validation de l'étape. Aide au choix : pioche 5 cartes qui font écho à ton haut fait et ton archétype — des précédents lumineux ou sombres, il n'y a pas de mauvaise lame. Le détail de chaque lame vit dans le digest (p.114-122)."
             onToggle={(numero) => maj((d) => {
               if (d.identite.cartes.some((c) => c.numero === numero)) {
                 d.identite.cartes = d.identite.cartes.filter((c) => c.numero !== numero);
@@ -268,6 +270,7 @@ export default function CreationPage() {
         return (
           <ChoixListe
             titre="Haut fait (p.123-125)"
+            explication="Le haut fait raconte ton exploit le plus célèbre : il donne +1 dans une caractéristique (appliqué immédiatement). Ton surnom de chevalier pourra être précisé plus tard sur la Feuille."
             items={HAUTS_FATS.map((h) => ({ id: h.nom, nom: h.nom, sous: h.bonus }))}
             actif={draft.identite.hautFait?.nom}
             onChoisir={(nomHf) => maj((d) => {
@@ -282,6 +285,7 @@ export default function CreationPage() {
         return (
           <ChoixListe
             titre="Blason (p.126)"
+            explication="Le blason est la CONDITION de ton ordre : sa devise (le vœu) devient une motivation mineure liée — si tu trahis le vœu, tu perds de l'espoir (p.126). Choisis-le en cohérence avec ton haut fait."
             items={BLASONS.map((b) => ({ id: b.nom, nom: b.nom, sous: b.voeu }))}
             actif={draft.identite.blason}
             onChoisir={(nomBlason) => maj((d) => {
@@ -295,6 +299,11 @@ export default function CreationPage() {
       case 5: // 6 — Motivations (p.127-128)
         return (
           <div className="space-y-3">
+            <p className="rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-2 text-xs leading-relaxed text-zinc-400">
+              La motivation MAJEURE est l'objectif conclusif du chevalier — formule-la avec le MJ.
+              Les mineures sont des engagements de jeu : accomplie, elle rend +1D6 d'espoir (p.127).
+              Les champs sont libres — « À décider avec le MJ » reste valable, tout se modifie ensuite sur la Feuille.
+            </p>
             <Champ label="Motivation majeure (objectif conclusif, validé MJ)" value={draft.identite.motivations.find((m) => m.type === 'majeure')?.texte ?? ''} onChange={(v) => maj((d) => {
               d.identite.motivations = d.identite.motivations.filter((m) => m.type !== 'majeure');
               if (v) d.identite.motivations.unshift({ type: 'majeure', texte: v });
@@ -313,6 +322,7 @@ export default function CreationPage() {
         return (
           <ChoixListe
             titre="Méta-armure (p.129-131)"
+            explication="C'est ta méta-armure DÉFINITIVE : elle fixe ta classe, tes totaux PA/PE/CdF, tes 4 Overdrives de base et tes capacités (Shrine, modes…). Une seule par personnage — un changement plus tard est rare et soumis au MJ (p.129-131)."
             items={Object.entries(META_ARMURES).map(([id, m]) => ({
               id, nom: `${m.modele.toUpperCase()} — ${m.paTotal} PA · ${m.peTotal} PE · CdF ${m.cdfTotal}`,
               sous: m.capacites.map((c) => c.nom).join(' · ') || '—',
@@ -333,6 +343,7 @@ export default function CreationPage() {
         return (
           <ChoixListe
             titre="Section optionnelle (p.170-171) — +1 aspect et +1 dans ses 3 caractéristiques"
+            explication="La section est OPTIONNELLE : elle donne +1 aspect et +1 dans ses trois caractéristiques, mais impose un inconvénient permanent. Compare le gain et la contrainte dans la popup de détail avant de choisir."
             items={[{ id: 'aucune', nom: 'Aucune section', sous: 'pas de bonus ni d\u2019inconvénient' },
               ...SECTIONS.map((s) => ({ id: s.id, nom: s.nom, sous: `+1 ${s.aspect} +1 ${s.traits.join(' / ')} — inconvénient : ${s.inconv}` }))]}
             actif={draft.sectionId ?? 'aucune'}
@@ -490,27 +501,59 @@ function Champ({ label, value, onChange, note }: { label: string; value: string;
   );
 }
 
-function ChoixListe({ titre, items, actif, onChoisir }: { titre: string; items: { id: string; nom: string; sous?: string }[]; actif?: string; onChoisir: (id: string) => void }) {
+/**
+ * v29 LOT 1 §1 : liste à popup de DÉTAIL — le clic sur une valeur ouvre un
+ * panneau de description (validation AVANT de continuer) ; le choix ne part
+ * qu'au bouton « Choisir » de la popup. `explication` = 2-3 lignes d'aide
+ * de l'étape (recette NunnuN).
+ */
+function ChoixListe({ titre, items, actif, onChoisir, explication }: { titre: string; items: { id: string; nom: string; sous?: string }[]; actif?: string; onChoisir: (id: string) => void; explication?: string }) {
+  const [detail, setDetail] = useState<{ id: string; nom: string; sous?: string } | null>(null);
   return (
     <div>
       <p className="mb-1.5 text-xs uppercase tracking-widest text-zinc-500">{titre}</p>
+      {explication && (
+        <p className="mb-2 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-2 text-xs leading-relaxed text-zinc-400">{explication}</p>
+      )}
       <div className="space-y-1.5">
         {items.map((it) => (
-          <button key={it.id} type="button" onClick={() => onChoisir(it.id)}
+          <button key={it.id} type="button" onClick={() => setDetail(it)}
             className={`min-h-[48px] w-full rounded-lg border px-3 text-left text-sm ${actif === it.id ? 'border-neon-cyan/60 bg-neon-cyan/10 text-white' : 'border-zinc-800 bg-zinc-900/60 text-zinc-300'}`}>
             <span className="font-semibold">{it.nom}</span>
             {it.sous && <span className="block text-[11px] text-zinc-500">{it.sous}</span>}
           </button>
         ))}
       </div>
+      {/* v29 LOT 1 §1 : popup de détail — le choix ne part qu'au « Choisir » */}
+      {detail && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-3" role="dialog" aria-modal>
+          <div className="w-full max-w-md space-y-3 rounded-t-2xl border border-zinc-700 bg-zinc-950 p-4">
+            <p className="font-display text-sm text-neon-cyan">{detail.nom}</p>
+            {detail.sous && <p className="text-sm leading-relaxed text-zinc-300">{detail.sous}</p>}
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => setDetail(null)}
+                className="min-h-[48px] rounded-lg border border-zinc-700 text-xs text-zinc-300 active:bg-zinc-800">
+                Annuler
+              </button>
+              <button type="button" onClick={() => { onChoisir(detail.id); setDetail(null); }}
+                className={`min-h-[48px] rounded-lg text-xs font-bold active:brightness-110 ${actif === detail.id ? 'border border-neon-cyan/60 bg-neon-cyan/20 text-neon-cyan' : 'border border-neon-cyan/40 bg-neon-cyan/10 text-neon-cyan'}`}>
+                {actif === detail.id ? 'Conserver ce choix' : 'Choisir'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-function ChoixLames({ actives, onToggle, note }: { actives: string[]; onToggle: (id: string) => void; note: string }) {
+function ChoixLames({ actives, onToggle, note, explication }: { actives: string[]; onToggle: (id: string) => void; note: string; explication?: string }) {
   return (
     <div>
       <p className="mb-1.5 text-xs uppercase tracking-widest text-zinc-500">Lames du tarot — {actives.length}/5 choisies</p>
+      {explication && (
+        <p className="mb-2 rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 py-2 text-xs leading-relaxed text-zinc-400">{explication}</p>
+      )}
       <div className="grid grid-cols-2 gap-1.5">
         {LAMES_TAROT.map((l) => (
           <button key={l.numero} type="button" onClick={() => onToggle(l.numero)}
