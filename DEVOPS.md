@@ -386,3 +386,28 @@ switch/stepper/bottom-sheet) · tsc strict ✓ · aucune logique métier changé
 Garde : `v29-lot4-feuille-equipement.test.ts` (9 gardes) · **417 tests verts**
 · **10 E2E verts** (scellement + achat mis à jour sur les nouveaux sous-onglets)
 · tsc strict ✓ · build ✓ · aucune modif modèle de données ni endpoint.
+
+## v29 LOT 5 — Entrée & profils (kit UI/UX) — REFONTE v29 COMPLÈTE
+
+- **Connexion** : sas en repères visière (`hud-brackets`) + micro-grille,
+  CTA **`ENTRER`** = Or Camelot PLEIN chanfreiné, texte noir (coins nets,
+  plus de rayon uniforme).
+- **Qui joue ?** en **cartes profil** : monogramme (carré chanfreiné Or,
+  initiale), compteur de chevaliers par compte via le GET existant
+  (`/api/chevaliers?accountId=` — accord singulier/pluriel : « 1 chevalier »
+  / « 3 chevaliers »), chevron Lucide. Comptes « (test) » toujours masqués.
+- **Mes Chevaliers (accueil)** : **liseré 3px couleur d'armure** (gauche),
+  **métadonnées #CBD5E1**, tap sur la carte = Jouer ; **menu ⋮** (Lucide
+  MoreVertical) regroupant **Dupliquer** (store `dupliquerFiche`, retour
+  toast) / **Exporter** (téléchargement JSON local) / **Supprimer** (modale
+  de confirmation + DELETE serveur conservés). Le bouton Supprimer isolé
+  disparaît de la carte.
+- **Passe 360/375px** : cartes truncate + min-w-0, HUD = swipe horizontal
+  toléré UNIQUEMENT (kit), barre de nav h-16 + safe-area déjà posée.
+- Audit Lighthouse AA : **non exécuté** (aucun binaire Chrome Lighthouse
+  disponible dans l'environnement — à passer par NunnuN sur le déploiement).
+  Passes AA déjà vérifiées par gardes : CTA noir sur Or (≈10:1), texte
+  #CBD5E1 sur #10151E (≈12:1), aucun #555/#666.
+
+Garde : `v29-lot5-profils.test.ts` (7 gardes) · **421 tests verts** ·
+**10 E2E verts** · tsc strict ✓ · build ✓ · aucun endpoint ni modèle modifié.

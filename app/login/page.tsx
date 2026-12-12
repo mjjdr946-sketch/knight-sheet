@@ -41,8 +41,9 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex h-dvh items-center justify-center bg-zinc-950 px-6">
-      <form onSubmit={soumettre} className="w-full max-w-sm space-y-4 rounded-2xl border border-neon-cyan/30 bg-zinc-900/80 p-6">
+    <div className="micro-grille flex h-dvh items-center justify-center bg-zinc-950 px-6">
+      {/* v29 LOT 5 (kit) : sas d'entrée — repères visière + CTA ENTRER Or plein */}
+      <form onSubmit={soumettre} className="hud-brackets w-full max-w-sm space-y-4 border border-zinc-800 bg-zinc-900/80 p-6">
         <h1 className="font-display text-center text-xl text-neon-cyan">Knight</h1>
         <p className="text-center text-sm text-zinc-500">Feuille de personnage — accès protégé</p>
         <label className="block">
@@ -60,7 +61,7 @@ export default function LoginPage() {
         <button
           type="submit"
           disabled={attente || password.length === 0}
-          className="min-h-[48px] w-full rounded-lg bg-neon-cyan/20 text-base font-bold uppercase tracking-widest text-neon-cyan shadow-glow-cyan disabled:opacity-40 active:bg-neon-cyan/30"
+          className="bouton-primaire chanfrein min-h-[48px] w-full text-base font-bold uppercase tracking-widest disabled:opacity-40 active:brightness-90"
         >
           Entrer
         </button>

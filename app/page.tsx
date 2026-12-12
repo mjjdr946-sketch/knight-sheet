@@ -9,6 +9,7 @@
  */
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { MoreVertical } from 'lucide-react';
 import { useCharacterStore, ACCENT_PAR_MODELE, themeDeFiche } from '@/store/characterStore';
 import { evaluerMigration, poserAcquittement } from '@/lib/migration';
 import { computeDerived, palierPuissance } from '@/engine/stats';
@@ -21,8 +22,12 @@ export default function AccueilPage() {
   const character = useCharacterStore((s) => s.character);
   const actifId = useCharacterStore((s) => s.actifId);
   const autresFiches = useCharacterStore((s) => s.autresFiches);
-  // v29 LOT 1 §0 : le bouton Dupliquer est retiré des cartes (regroupé dans le menu ⋮ au LOT 5)
+  // v29 LOT 5 (kit) : menu ⋮ regroupant Dupliquer / Exporter / Supprimer avec confirmation
   const supprimerFiche = useCharacterStore((s) => s.supprimerFiche);
+  // v29 LOT 5 (kit) : menu ⋮ regroupant Dupliquer / Exporter / Supprimer
+  const dupliquerFiche = useCharacterStore((s) => s.dupliquerFiche);
+  const [menuOuvertId, setMenuOuvertId] = useState<string | null>(null);
+  const [messageMenu, setMessageMenu] = useState(''); // retour discret de Dupliquer/Exporter
   const chargerFiche = useCharacterStore((s) => s.chargerFiche);
   const remplacerPersonnage = useCharacterStore((s) => s.remplacerPersonnage);
   // IT. 22 §1 : suppression avec confirmation CUSTOM + DELETE serveur
@@ -183,45 +188,97 @@ export default function AccueilPage() {
           return (
             <li
               key={id}
-              className="panneau rounded-xl border p-3"
-              style={{ borderColor: `${accent}66`, boxShadow: `0 0 12px ${accent}22` }}
+              className="panneau relative border-b border-x border-zinc-800 p-3"
+              // v29 LOT 5 (kit) : LISERÉ 3px couleur d'armure (gauche)
+              style={{ borderLeft: `3px solid ${accent}`, boxShadow: `0 0 12px ${accent}22` }}
             >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-base font-bold text-white">
+              <div className="flex items-center justify-between gap-2">
+                <button type="button" onClick={() => jouer(id)} className="min-h-[48px] min-w-0 flex-1 text-left">
+                  <p className="truncate text-base font-bold text-white">
                     {fiche.nom}
                     {active && <span className="ml-2 text-[11px] font-normal text-neon-cyan">active</span>}
                   </p>
-                  <p className="text-xs" style={{ color: accent }}>
+                  {/* v29 LOT 5 (kit) : métadonnées #CBD5E1 */}
+                  <p className="text-xs" style={{ color: '#CBD5E1' }}>
                     {modele.charAt(0).toUpperCase() + modele.slice(1)} · {fiche.niveau} · {fiche.gloire} PG
                     <span className="ml-1.5 rounded border border-zinc-700 px-1 text-[10px] text-zinc-300">
                       {palierPuissance(fiche.gloire).rang}
                     </span>
                   </p>
+                </button>
+                <div className="relative shrink-0">
+                  {/* v29 LOT 5 (kit) : CTA jouer + menu ⋮ regroupant Dupliquer / Exporter / Supprimer */}
+                  <button
+                    type="button"
+                    onClick={() => jouer(id)}
+                    className="min-h-[48px] rounded-lg bg-zinc-800 px-4 text-sm font-semibold text-white"
+                    style={{ boxShadow: `0 0 10px ${accent}55` }} // glow discret de la classe (règle 5)
+                  >
+                    Jouer
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Menu de ${fiche.nom}`}
+                    aria-expanded={menuOuvertId === id}
+                    onClick={() => setMenuOuvertId((m) => (m === id ? null : id))}
+                    className="absolute right-0 top-0 flex h-6 w-6 items-center justify-center rounded text-zinc-400 active:text-white"
+                  >
+                    <MoreVertical className="h-4 w-4" aria-hidden />
+                  </button>
+                  {menuOuvertId === id && (
+                    <div className="absolute right-0 top-8 z-30 w-40 flex-col overflow-hidden rounded-lg border border-zinc-700 bg-zinc-950 shadow-xl">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nouveauId = dupliquerFiche(id);
+                          setMessageMenu(nouveauId ? `${fiche.nom} dupliqué` : 'Duplication refusée (serveur ou fiche introuvable)');
+                          setMenuOuvertId(null);
+                        }}
+                        className="block w-full border-b border-zinc-800 px-3 py-2.5 text-left text-xs text-zinc-200 active:bg-zinc-800"
+                      >
+                        Dupliquer
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          // export JSON local (aucun endpoint modifié)
+                          const blob = new Blob([JSON.stringify(fiche, null, 2)], { type: 'application/json' });
+                          const url = URL.createObjectURL(blob);
+                          const a = document.createElement('a');
+                          a.href = url;
+                          a.download = `${fiche.nom.toLowerCase().replace(/\s+/g, '-')}.json`;
+                          a.click();
+                          URL.revokeObjectURL(url);
+                          setMessageMenu(`${fiche.nom} exporté`);
+                          setMenuOuvertId(null);
+                        }}
+                        className="block w-full border-b border-zinc-800 px-3 py-2.5 text-left text-xs text-zinc-200 active:bg-zinc-800"
+                      >
+                        Exporter
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setSuppressionEnCours({ id: fiche.id, cle: id, nom: fiche.nom }); setMenuOuvertId(null); }}
+                        className="block w-full px-3 py-2.5 text-left text-xs text-red-400 active:bg-red-900/20"
+                      >
+                        Supprimer
+                      </button>
+                    </div>
+                  )}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => jouer(id)}
-                  className="min-h-[48px] rounded-lg bg-zinc-800 px-4 text-sm font-semibold text-white"
-                  style={{ boxShadow: `0 0 10px ${accent}55` }} // glow discret de la classe (règle 5)
-                >
-                  Jouer
-                </button>
-              </div>
-              {/* v29 LOT 1 §0 : Exporter/Dupliquer masqués — regroupés dans le menu ⋮ au LOT 5 */}
-              <div className="mt-2 flex gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setSuppressionEnCours({ id: fiche.id, cle: id, nom: fiche.nom })}
-                  className="min-h-[48px] flex-1 rounded-lg border border-red-900/50 text-xs text-red-400 active:bg-red-900/20"
-                >
-                  Supprimer
-                </button>
               </div>
             </li>
           );
         })}
       </ul>
+
+      {/* v29 LOT 5 : retour discret Dupliquer/Exporter (toast, jamais alert()) */}
+      {messageMenu && (
+        <button type="button" onClick={() => setMessageMenu('')} role="status"
+          className="fixed inset-x-4 bottom-4 z-40 rounded-lg border border-zinc-700 bg-zinc-950/95 px-3 py-2.5 text-left text-xs text-zinc-200 shadow-xl">
+          {messageMenu}
+        </button>
+      )}
 
       {/* IT. 22 §1 : confirmation CUSTOM + DELETE serveur (avant : la garde « au moins une fiche » + l'absence de DELETE laissaient la fiche réapparaître) */}
       {suppressionEnCours && (

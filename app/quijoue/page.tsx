@@ -9,6 +9,7 @@
  * rôle : les 4 comptes initiaux n'existent plus (remise à plat it. 17).
  */
 import { useEffect, useState } from 'react';
+import { ChevronRight } from 'lucide-react';
 import { useCharacterStore } from '@/store/characterStore';
 
 interface Compte { id: string; nom: string; role: string }
@@ -19,11 +20,24 @@ export default function QuiJouePage() {
   const [creation, setCreation] = useState(false);
   const [comptes, setComptes] = useState<Compte[] | null>(null); // null = chargement
   const [erreur, setErreur] = useState(''); // toast VISIBLE (hotfix : jamais de silence)
+  // v29 LOT 5 (kit) : nb de CHEVALIERS par compte — GET existant (aucun endpoint modifié)
+  const [nbChevaliers, setNbChevaliers] = useState<Record<string, number>>({});
 
   useEffect(() => {
     fetch('/api/comptes')
       .then((r) => r.json())
-      .then((d: { comptes: Compte[] }) => setComptes(d.comptes))
+      .then((d: { comptes: Compte[] }) => {
+        // v29 LOT 1 §0 : masquer les comptes de test (MJ via console)
+        const visibles = d.comptes.filter((c) => !c.nom.includes('(test)'));
+        setComptes(visibles);
+        // compteur de chevaliers par compte (cartes profil du kit)
+        visibles.forEach((c) => {
+          fetch(`/api/chevaliers?accountId=${encodeURIComponent(c.id)}`)
+            .then((r) => r.json())
+            .then((f: { fiches: unknown[] }) => setNbChevaliers((prev) => ({ ...prev, [c.id]: f.fiches?.length ?? 0 })))
+            .catch(() => setNbChevaliers((prev) => ({ ...prev, [c.id]: 0 })));
+        });
+      })
       .catch(() => setComptes([]));
   }, []);
 
@@ -73,15 +87,27 @@ export default function QuiJouePage() {
         ) : (
           // v29 LOT 1 §0 : les comptes marqués « (test) » (scripts/mark-test-accounts.mjs)
           // sont masqués aux joueurs — le MJ y accède via sa console, pas via l'écran public.
-          comptes.filter((c) => !c.nom.includes('(test)')).map((c) => (
+          // v29 LOT 5 (kit) : CARTES PROFIL — monogramme, nb chevaliers (accord
+          // singulier/pluriel), chevron Lucide
+          comptes.map((c) => (
             <button
               key={c.id}
               type="button"
               disabled={chargement}
               onClick={() => choisir(c.nom)}
-              className="min-h-[56px] w-full rounded-xl border border-zinc-700 bg-zinc-900/80 text-left active:bg-zinc-800"
+              className="panneau flex min-h-[64px] w-full items-center gap-3 px-3 text-left active:bg-zinc-800"
             >
-              <span className="px-3 text-base font-bold text-white">{c.nom}</span>
+              {/* monogramme — carré chanfreiné, initiale du compte */}
+              <span className="chanfrein flex h-10 w-10 shrink-0 items-center justify-center bg-[#F5B82E] text-base font-bold text-black" aria-hidden>
+                {c.nom.charAt(0).toUpperCase()}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-base font-bold text-white">{c.nom}</span>
+                <span className="block text-[11px] text-zinc-400">
+                  {nbChevaliers[c.id] ?? 0} chevalier{(nbChevaliers[c.id] ?? 0) > 1 ? 's' : ''}
+                </span>
+              </span>
+              <ChevronRight className="h-5 w-5 shrink-0 text-zinc-500" aria-hidden />
             </button>
           ))
         )}
