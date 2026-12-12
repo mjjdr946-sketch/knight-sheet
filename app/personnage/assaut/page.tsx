@@ -13,6 +13,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { Swords, Timer, X, Skull, BookOpen } from 'lucide-react';
+import Toast from '../../../components/ui/Toast';
 import { useCharacterStore } from '@/store/characterStore';
 import { computeAttack, type PreparationAttaque } from '../../../src/engine/attaque';
 import { jetComplet, compterReussites, type JetComplet } from '../../../src/engine/dice';
@@ -43,6 +44,10 @@ export default function AssautPage() {
   const character = useCharacterStore((s) => s.character);
   const derived = useCharacterStore((s) => s.derived);
   const depenserPEUsage = useCharacterStore((s) => s.depenserPEUsage);
+  // v29 fix devops : la taxe de horde passe par l'ACTION CANONIQUE subirDegats —
+  // l'ancien applyDamage + setState brut ne recalculait PAS `derived` (PA/PS/agonie
+  // restés faux à l'écran) et ne repliait pas l'armure à 0 PA (p.130).
+  const subirDegats = useCharacterStore((s) => s.subirDegats);
   const router = useRouter();
 
   // ── ÉTAT DE LA TABLE (page locale — aucun modèle de données touché) ──
@@ -115,11 +120,8 @@ export default function AssautPage() {
   /** FIN DE MINUTE — taxe de horde : CHOIX DU JOUEUR (décision MJ). */
   const payerTaxe = () => {
     const taxe = degatsHorde(ciblesRestantes);
-    const r = applyDamage(character, { degats: taxe });
-    const jauges = { ...character.jauges };
-    jauges.pa = { current: r.nouvellesJauges.pa };
-    jauges.ps = { current: r.nouvellesJauges.ps };
-    useCharacterStore.setState((s) => ({ character: { ...s.character, jauges } }) as never);
+    // ACTION CANONIQUE du store : derived recalculé + fold automatique à 0 PA
+    const r = subirDegats({ degats: taxe });
     setResultatTaxe(r);
     setToast(`Taxe de horde : −${taxe} subis (choix « encaisser »)`);
     setTiroirTaxe(false);
@@ -141,11 +143,8 @@ export default function AssautPage() {
     // ZOOM BOSS : la horde devient danger environnemental passif (−5 PA par
     // minute pour chaque zone non nettoyée, kit).
     if (zoomBoss && ciblesRestantes > 0) {
-      const r = applyDamage(character, { degats: TAXE_BOSS_PA });
-      const jauges = { ...character.jauges };
-      jauges.pa = { current: r.nouvellesJauges.pa };
-      jauges.ps = { current: r.nouvellesJauges.ps };
-      useCharacterStore.setState((s) => ({ character: { ...s.character, jauges } }) as never);
+      // même canal : subirDegats (derived recalculé, armure repliée à 0 PA)
+      subirDegats({ degats: TAXE_BOSS_PA });
       setToast((t) => `${t} · zoom boss : danger passif −${TAXE_BOSS_PA} (${ciblesRestantes} cibles restantes)`);
     }
     setMinute((m) => Math.min(MINUTES_ASSAUT, m + 1));
@@ -213,17 +212,19 @@ export default function AssautPage() {
             const es = zones[z.id] ?? [];
             const nettoyee = es.every((e) => e.coches >= COCHES_PAR_TYPE[e.type]);
             return (
-              <button
+              <div
                 key={z.id}
-                type="button"
+                role="button"
+                tabIndex={0}
                 onClick={() => { setZoneCible(z.id); setCibleId(null); }}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { setZoneCible(z.id); setCibleId(null); } }}
                 className={`panneau p-2 text-left ${zoneCible === z.id ? 'border-neon-cyan/60' : ''}`}
               >
                 <p className="text-xs font-bold text-white">
                   {z.nom} {nettoyee && <span className="text-neon-cyan">· nettoyée</span>}
                 </p>
                 <p className="text-[10px] text-zinc-500">
-                  → {z.connexions.map((c) => ZONES_ASSAUT.find((zz) => zz.id === c)?.nom).join(', ')} ({libellePorte(i, z.connexions.length > 0 ? ZONES_ASSAUT.findIndex((zz) => zz.id === z.connexions[0]) : i)})
+                  → {z.connexions.map((c) => ZONES_ASSAUT.find((zz) => zz.id === c)?.nom).join(', ')} ({libellePorte(z.id, z.connexions[0] ?? z.id)})
                 </p>
                 <div className="mt-1 space-y-0.5">
                   {es.map((e) => {
@@ -234,23 +235,38 @@ export default function AssautPage() {
                         <span className={`truncate text-[11px] ${tombe ? 'text-zinc-600 line-through' : 'text-zinc-300'}`}>
                           {e.nom} ({e.type})
                         </span>
-                        {/* coches [ ] / [ ][ ] / [ ][ ][ ] — clic = cochée/barrée */}
-                        <span className="flex gap-0.5" aria-label={`${e.coches}/${max} coches`}>
+                        {/* v29 fix devops : coches = VRAIS toggles ≥ 44px qui
+                            mettent à jour `coches` (Math.min(max)) — l'ancienne
+                            pastille ne modifiait RIEN (clic muet) et les <button>
+                            imbriqués dans une carte <button> loguaient
+                            validateDOMNesting. */}
+                        <span className="flex gap-1" aria-label={`${e.coches}/${max} coches`}>
                           {Array.from({ length: max }, (_, k) => (
                             <button
                               key={k}
                               type="button"
                               aria-label={`Marquer la coche ${k + 1} de ${e.nom}`}
-                              onClick={(ev) => { ev.stopPropagation(); setCibleId(e.id); setZoneCible(z.id); }}
-                              className={`h-4 w-4 border ${k < e.coches ? 'border-neon-cyan bg-neon-cyan/40' : tombe ? 'border-zinc-700' : 'border-zinc-500'}`}
-                            />
+                              onClick={(ev) => {
+                                ev.stopPropagation();
+                                // coche OU décoche (toggle) — borné au max du type
+                                setZones((prev) => ({
+                                  ...prev,
+                                  [z.id]: (prev[z.id] ?? []).map((en) => en.id === e.id
+                                    ? { ...en, coches: en.coches === k + 1 ? k : Math.min(max, k + 1) }
+                                    : en),
+                                }));
+                              }}
+                              className={`h-6 w-6 border text-center text-[10px] leading-6 ${k < e.coches ? 'border-neon-cyan bg-neon-cyan/40 text-neon-cyan' : tombe ? 'border-zinc-700' : 'border-zinc-500'}`}
+                            >
+                              {k < e.coches ? '×' : ''}
+                            </button>
                           ))}
                         </span>
                       </div>
                     );
                   })}
                 </div>
-              </button>
+              </div>
             );
           })}
         </div>
@@ -347,13 +363,8 @@ export default function AssautPage() {
         </motion.div>
       )}
 
-      {/* TOAST discret (jamais alert()) */}
-      {toast && (
-        <button type="button" onClick={() => setToast('')} role="status"
-          className="fixed inset-x-4 bottom-24 z-50 rounded-lg border border-zinc-700 bg-zinc-950/95 px-3 py-2.5 text-left text-xs text-zinc-200 shadow-xl">
-          {toast}
-        </button>
-      )}
+      {/* TOAST discret auto-dismiss (fix devops — jamais alert()) */}
+      <Toast message={toast} onClear={() => setToast('')} />
     </main>
   );
 }

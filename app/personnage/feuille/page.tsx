@@ -15,6 +15,7 @@ import { useCinematique } from '../../../components/ui/ResultatAnime';
 import { valeurChevalier, palierPuissance } from '@/engine/stats';
 import { LIBELLES_ASPECTS, LIBELLES_TRAITS, groupesTriParAspect } from '@/data/traits';
 import { Dices } from 'lucide-react';
+import Toast from '../../../components/ui/Toast';
 
 /**
  * v29 LOT 4 (kit) — GRILLE DE JEU : dérivées + 5 ASPECTS en grilles 3 col,
@@ -136,12 +137,8 @@ function XpWidget() {
           ))}
         </div>
       )}
-      {/* TOAST discret (kit : jamais alert()) */}
-      {toast && (
-        <button type="button" onClick={() => setToast('')} className="mt-2 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-2 text-left text-[11px] text-zinc-200" role="status">
-          {toast}
-        </button>
-      )}
+      {/* TOAST discret auto-dismiss (fix devops — jamais alert()) */}
+      <Toast message={toast} onClear={() => setToast('')} />
     </div>
   );
 }
@@ -276,7 +273,7 @@ export default function FeuillePage() {
                 </button>
               ))}
             </div>
-            // v29 LOT 1 §2 (bug recette) : filtre « tir » ↔ type 'distance' (mapping du modèle)
+            {/* v29 LOT 1 §2 (bug recette) : filtre « tir » ↔ type 'distance' (mapping du modèle) */}
             {character.armes.filter((a) => filtreEquip === 'tous' || a.type === (filtreEquip === 'tir' ? 'distance' : filtreEquip)).map((a) => (
               <div key={a.id} className="flex items-center justify-between rounded-lg border border-zinc-800 bg-zinc-900/60 px-2.5 py-1.5">
                 <div className="min-w-0 flex-1">

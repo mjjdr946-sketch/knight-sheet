@@ -132,12 +132,11 @@ export default function EquipementPage() {
         </button>
       ))}
     </div>
-  );
+    );
 
-  return (
+    return (
     <div className="space-y-4">
-      {barreOngletsEquip}
-      {/* v29 LOT 4 : les filtres/recherche appartiennent à l'ARMURERIE */}
+    {/* v29 LOT 4 : les filtres/recherche appartiennent à l'ARMURERIE */}
       {sousOngletEquip === 'armurerie' && (
       <>
       {/* PG disponibles + recherche */}
@@ -150,18 +149,19 @@ export default function EquipementPage() {
           catégorie de l'it. 22 §7 existait mais n'était JAMAIS rendu dans le JSX. */}
       {boutonsFiltre}
       {boutonsRarete}
-      {/* Bandeau COLLANT : le retour d'action doit rester visible même quand la
-          liste d'armes est défilée (le KO « clic = zéro feedback » venait aussi
-          de là : le message était rendu au-dessus de la zone défilée). */}
+      </>
+      )}
+
+      {barreOngletsEquip}
+      {/* v29 fix devops : le bandeau de retour (Activer/Désactiver dépense des PE !)
+          est remonté AU-DESSUS des deux sous-onglets — sinon l'action sur « Mon
+          armure » est muette (régression du KO « clic = zéro feedback »). */}
       {message && (
         <p role="status" aria-live="polite"
           className="sticky top-0 z-20 rounded-lg border border-neon-cyan/40 bg-zinc-950/95 p-2 text-xs text-neon-cyan shadow-lg backdrop-blur">
           {message}
         </p>
       )}
-      </>
-      )}
-
       {/* ─── v29 LOT 4 : SOUS-ONGLET « MON ARMURE » — modules ON/OFF, coûts PE ── */}
       {sousOngletEquip === 'armure' && (
       <>

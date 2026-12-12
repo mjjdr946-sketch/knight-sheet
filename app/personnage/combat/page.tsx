@@ -22,6 +22,7 @@ import { jetComplet, jetDegats, relanceExploit, touche, type JetComplet } from '
 import { formaterProfil } from '../../../src/utils/format';
 import { moyenneDegats } from '../../../src/engine/damage';
 import { reglePourEffet, REGLE_INCONNUE } from '@/data/effets-regles';
+import Toast from '../../../components/ui/Toast';
 import { Zap, X, Skull } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { LIBELLES_TRAITS, LIBELLES_ASPECTS, groupesTriParAspect } from '@/data/traits';
@@ -77,7 +78,7 @@ export default function CombatPage() {
   // CORRECTIF it.10 §0.1 : décochée par défaut — jet libre par défaut, la cocher exige une valeur
   const [avecOpposition, setAvecOpposition] = useState(false);
   // v29 LOT 3 (kit) : puces OD DÉSACTIVÉES, style en TIROIR, règle d'effet en
-  // feuille, résultat en BOTTOM SHEET, toast discret (jamais alert()).
+  // feuille, résultat en BOTTOM SHEET, toast discret (kit).
   const [odDesactives, setOdDesactives] = useState<Set<TraitId>>(new Set());
   const [styleTiroirOuvert, setStyleTiroirOuvert] = useState(false);
   const [regleOuverte, setRegleOuverte] = useState<{ titre: string; texte: string; page: string } | null>(null);
@@ -357,7 +358,13 @@ export default function CombatPage() {
                     <button
                       key={c}
                       type="button"
-                      onClick={() => setComboOverride(c as TraitId)}
+                      onClick={() => {
+                        // v29 fix devops : le favori vaut « combo:base+combo » —
+                        // le trait de COMBO est le 2e terme du split (l'ancien
+                        // cast direct faisait traits['combat+force'] = undefined → nbDes NaN)
+                        const comboTrait = c.split('+')[1];
+                        if (comboTrait) setComboOverride(comboTrait as TraitId);
+                      }}
                       className="min-h-[48px] rounded-lg border border-zinc-600 px-2.5 text-xs text-zinc-300"
                     >
                       ★ combo {c}
@@ -755,7 +762,7 @@ export default function CombatPage() {
       {/* ─── Mode 2 : LE {CLASSE} ENCAISSE — v29 LOT 1 §3 : replié par défaut
            (les joueurs n'ouvrent qu'encaisser ; la recette S8 reste jouable
            en déroulant). ─────────────────────────────────────────────────── */}
-      <Accordion titre={`◈ Le ${libelleClasse} encaisse`} accent="gold" sousTitre="dégâts → CdF → PA tranches 5 → PS">
+      <Accordion titre={`Le ${libelleClasse} encaisse`} accent="gold" sousTitre="dégâts → CdF → PA tranches 5 → PS">
         <div className="space-y-2">
           <div className="flex items-center gap-2">
             <label htmlFor="degats" className="w-24 text-xs text-zinc-400">Dégâts</label>
@@ -986,7 +993,7 @@ export default function CombatPage() {
         onClick={() => setAdversaireOuvert((o) => !o)}
         className="min-h-[48px] w-full rounded-lg border border-zinc-700 text-sm text-zinc-300 active:bg-zinc-800"
       >
-        ◈ {adversaireOuvert ? 'Masquer' : 'Préparer'} l'adversaire
+        {adversaireOuvert ? 'Masquer' : 'Préparer'} l'adversaire
       </button>
       {adversaireOuvert && (
         <>
@@ -1060,12 +1067,8 @@ export default function CombatPage() {
         </div>
       )}
 
-      {/* TOAST discret (kit : jamais alert()) — s'efface seul */}
-      {toast && (
-        <button type="button" onClick={() => setToast('')} className="fixed inset-x-4 bottom-24 z-50 rounded-lg border border-zinc-700 bg-zinc-950/95 px-3 py-2.5 text-left text-xs text-zinc-200 shadow-xl lg:bottom-6" role="status">
-          {toast}
-        </button>
-      )}
+      {/* TOAST discret auto-dismiss (fix devops — jamais alert()) */}
+      <Toast message={toast} onClear={() => setToast('')} />
     </div>
   );
 }

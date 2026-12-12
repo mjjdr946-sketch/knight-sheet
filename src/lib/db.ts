@@ -133,6 +133,17 @@ export function tousComptes(): { id: string; nom: string; role: string }[] {
   return getDb().prepare('SELECT id, nom, role FROM accounts ORDER BY nom').all() as never;
 }
 
+/**
+ * v29 fix devops — nb de chevaliers par compte EN UNE SEULE REQÊTE :
+ * « Qui joue ? » appelle GET /api/comptes SANS compte choisi (middleware
+ * `account_required` sur /api/chevaliers à ce stade) — le COUNT SQL évite
+ * N appels /api/chevaliers qui tombaient tous en 401.
+ */
+export function nbChevaliersParCompte(): Record<string, number> {
+  const lignes = getDb().prepare('SELECT account_id, COUNT(*) AS nb FROM chevaliers GROUP BY account_id').all() as { account_id: string; nb: number }[];
+  return Object.fromEntries(lignes.map((l) => [l.account_id, l.nb]));
+}
+
 // ─── Chevaliers ─────────────────────────────────────────────────────────────
 
 export function chevaliersDuCompte(accountId: string): { id: string; nom: string; fiche: string }[] {

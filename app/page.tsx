@@ -10,6 +10,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { MoreVertical } from 'lucide-react';
+import Toast from '../components/ui/Toast';
 import { useCharacterStore, ACCENT_PAR_MODELE, themeDeFiche } from '@/store/characterStore';
 import { evaluerMigration, poserAcquittement } from '@/lib/migration';
 import { computeDerived, palierPuissance } from '@/engine/stats';
@@ -272,13 +273,8 @@ export default function AccueilPage() {
         })}
       </ul>
 
-      {/* v29 LOT 5 : retour discret Dupliquer/Exporter (toast, jamais alert()) */}
-      {messageMenu && (
-        <button type="button" onClick={() => setMessageMenu('')} role="status"
-          className="fixed inset-x-4 bottom-4 z-40 rounded-lg border border-zinc-700 bg-zinc-950/95 px-3 py-2.5 text-left text-xs text-zinc-200 shadow-xl">
-          {messageMenu}
-        </button>
-      )}
+      {/* v29 LOT 5 : retour discret Dupliquer/Exporter — auto-dismiss (fix devops) */}
+      <Toast message={messageMenu} onClear={() => setMessageMenu('')} />
 
       {/* IT. 22 §1 : confirmation CUSTOM + DELETE serveur (avant : la garde « au moins une fiche » + l'absence de DELETE laissaient la fiche réapparaître) */}
       {suppressionEnCours && (

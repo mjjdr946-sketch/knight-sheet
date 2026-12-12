@@ -145,11 +145,17 @@ export default function IdentitePage() {
       <Accordion titre="Motivations" compteur={character.identite.motivations.length} accent="gold">
         <div className="space-y-2">
           {(['majeure', 'mineure', 'mineure'] as const).map((type, i) => {
-            const existante = character.identite.motivations.filter((m) => m.type === type)[i];
+            // v29 fix devops : indexation PAR RANG — le rang du slot i est le
+            // nombre de motivations du même type AVANT lui (l'ancien filter(...)[i]
+            // faisait sauter la 1re mineure et éditait le vœu du blason sous le
+            // libellé « mineure 2 ») ; le REMPLACEMENT se fait SUR PLACE
+            // (l'ancien filter+push réordonnait les motivations à chaque frappe).
+            const rang = character.identite.motivations.filter((m) => m.type === type).slice(0, i).length;
+            const existante = character.identite.motivations.filter((m) => m.type === type)[rang];
             return (
               <label key={`${type}-${i}`} className="block">
                 <span className="mb-0.5 block text-[11px] uppercase text-zinc-500">
-                  Motivation {type}{type === 'mineure' ? ` ${i + 1}` : ''}
+                  Motivation {type}{type === 'mineure' ? ` ${i}` : ''}
                 </span>
                 <input
                   type="text"
@@ -157,8 +163,22 @@ export default function IdentitePage() {
                   placeholder="À décider avec le MJ"
                   onChange={(e) => {
                     const texte = e.target.value;
-                    const autres = character.identite.motivations.filter((m) => m !== existante);
-                    if (texte.trim()) autres.push({ type, texte });
+                    // remplacement SUR PLACE : la position de la motivation
+                    // (et l'ordre du vœu du blason) est conservée
+                    const autres = character.identite.motivations.map((m) =>
+                      m === existante ? { type, texte } : m,
+                    );
+                    if (!existante) {
+                      // slot vide : insertion au rang correspondant
+                      const duType = autres.filter((m) => m.type === type).length;
+                      const indexInsertion = duType <= rang ? autres.length : autres.findIndex((m) => m.type === type) + rang;
+                      autres.splice(Math.max(0, indexInsertion), 0, { type, texte });
+                    }
+                    if (!texte.trim()) {
+                      // vidage du champ : retrait sur place
+                      majIdentite({ motivations: autres.filter((m) => m !== existante) });
+                      return;
+                    }
                     majIdentite({ motivations: autres });
                   }}
                   className="min-h-[48px] w-full rounded-lg border border-zinc-700 bg-zinc-950 px-2 text-sm text-white"

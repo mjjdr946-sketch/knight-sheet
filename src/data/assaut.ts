@@ -13,8 +13,27 @@ export const PORTE_PAR_DISTANCE = {
   3: 'lointaine',
 } as const;
 
-export function libellePorte(zoneA: number, zoneB: number): string {
-  const cle = Math.min(3, Math.abs(zoneA - zoneB)) as keyof typeof PORTE_PAR_DISTANCE;
+/** v29 fix devops : distance de zone par PARCOURS DU GRAPHE (BFS sur les
+ * connexions) — l'ancienne différence d'index (|iA - iB|) donnait des portées
+ * fausses (ex. Écuries 0 → Donjon 4 = « lointaine » alors qu'elles ne sont pas
+ * connectées à cette distance). */
+export function distanceZones(idA: string, idB: string): number {
+  if (idA === idB) return 0;
+  const vue = new Set<string>([idA]);
+  const file: { id: string; d: number }[] = [{ id: idA, d: 0 }];
+  while (file.length > 0) {
+    const courant = file.shift()!;
+    const zone = ZONES_ASSAUT.find((z) => z.id === courant.id);
+    for (const voisin of zone?.connexions ?? []) {
+      if (voisin === idB) return courant.d + 1;
+      if (!vue.has(voisin)) { vue.add(voisin); file.push({ id: voisin, d: courant.d + 1 }); }
+    }
+  }
+  return 3; // hors graphe = lointaine (plafond de l'échelle)
+}
+
+export function libellePorte(idA: string, idB: string): string {
+  const cle = Math.min(3, distanceZones(idA, idB)) as keyof typeof PORTE_PAR_DISTANCE;
   return PORTE_PAR_DISTANCE[cle];
 }
 

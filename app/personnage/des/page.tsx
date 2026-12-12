@@ -13,6 +13,7 @@ import ResultatAnime, { useCinematique } from '../../../components/ui/ResultatAn
 import { LIBELLES_TRAITS, LIBELLES_ASPECTS, groupesTriParAspect, traitsTriParAspect } from '@/data/traits';
 import type { TraitId } from '@/types/character';
 import { Vibrate } from 'lucide-react';
+import Toast from '../../../components/ui/Toast';
 
 interface JetResultat {
   des: number[];
@@ -26,7 +27,10 @@ interface JetResultat {
 export default function DesPage() {
   const character = useCharacterStore((s) => s.character);
   const basculerFavori = useCharacterStore((s) => s.basculerFavori);
-  const favoris: Record<string, unknown> = (character.favoris ?? {}) as Record<string, unknown>;
+  // v29 fix devops : `favoris` est un string[] (pas un Record) — l'ancien cast
+  // en Record rendait Object.keys(['a','b']) = ['0','1'] → favorisCombos vide
+  // et estFavori toujours faux.
+  const favoris: string[] = (character.favoris ?? []) as string[];
 
   const [base, setBase] = useState<TraitId>('combat');
   const [combo, setCombo] = useState<TraitId>('force');
@@ -75,7 +79,10 @@ export default function DesPage() {
   // v29 LOT 3 (kit) : FAVORIS EN TÊTE — les combos favorisés (★) se rechargent
   // d'un tap ; toast discret (jamais alert()).
   const [toast, setToast] = useState('');
-  const favorisCombos = Object.keys(favoris)
+  // v29 fix devops : favoris en string[] — les combos vivent sous « combo:base+combo » ;
+  // le combo du favori est le 2e terme du split ('+') — l'ancien Object.keys rendait
+  // « 0 », « 1 »… et le bloc « Favoris en tête » ne s'affichait jamais.
+  const favorisCombos = favoris
     .filter((k) => k.startsWith('combo:'))
     .map((k) => {
       const [b, c] = k.slice(6).split('+');
@@ -88,7 +95,9 @@ export default function DesPage() {
   const [odsDesactives, setOdsDesactives] = useState<Set<string>>(new Set());
 
   const comboId = `combo:${base}+${combo}`;
-  const estFavori = favoris[comboId] === true;
+  // v29 fix devops : favoris string[] → estFavori via includes (l'ancien
+  // favoris[comboId] sur un tableau ne trouvait jamais rien)
+  const estFavori = favoris.includes(comboId);
 
   const lancer = () => {
     const nBase = character.traits[base];
@@ -238,12 +247,8 @@ export default function DesPage() {
         </ResultatAnime>
       )}
 
-      {/* v29 LOT 3 (kit) : TOAST discret — jamais alert() */}
-      {toast && (
-        <button type="button" onClick={() => setToast('')} className="fixed inset-x-4 bottom-24 z-50 rounded-lg border border-zinc-700 bg-zinc-950/95 px-3 py-2.5 text-left text-xs text-zinc-200 shadow-xl" role="status">
-          {toast}
-        </button>
-      )}
+      {/* TOAST discret auto-dismiss (fix devops — jamais alert()) */}
+      <Toast message={toast} onClear={() => setToast('')} />
 
       {historique.length > 0 && (
         <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-2">

@@ -9,7 +9,7 @@
  *      • nom vide/trop court → 400
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { compteParNom, tousComptes, creerCompte } from '@/lib/db';
+import { compteParNom, tousComptes, creerCompte, nbChevaliersParCompte } from '@/lib/db';
 import { creerTokenSession } from '@/lib/session';
 
 const COOKIE = 'sheet-auth';
@@ -30,7 +30,10 @@ function reponseCompte(compte: { id: string; nom: string; role: string }, token:
 }
 
 export async function GET() {
-  return NextResponse.json({ comptes: tousComptes() });
+  // v29 fix devops : nb de chevaliers par compte (COUNT SQL, un seul appel —
+  // « Qui joue ? » n'a PAS de compte choisi : /api/chevaliers répondrait 401)
+  const nbChevaliers = nbChevaliersParCompte();
+  return NextResponse.json({ comptes: tousComptes(), nbChevaliers });
 }
 
 export async function POST(req: NextRequest) {

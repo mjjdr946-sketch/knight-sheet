@@ -27,8 +27,10 @@ describe('LOT 5 — Qui joue ? en cartes profil (monogramme, nb chevaliers, chev
     expect(QUIJOUE).toContain("nbChevaliers[c.id] ?? 0} chevalier");
     expect(QUIJOUE).toContain("> 1 ? 's' : ''");
     expect(QUIJOUE).toContain("import { ChevronRight } from 'lucide-react'");
-    // compteur via le GET existant (aucun endpoint modifié)
-    expect(QUIJOUE).toContain("/api/chevaliers?accountId=");
+    // compteur via le GET /api/comptes (COUNT SQL — fix devops : l'ancien appel
+    // par compte tombait en 401 avant le choix du compte)
+    expect(QUIJOUE).not.toContain('/api/chevaliers?accountId=');
+    expect(QUIJOUE).toContain('nbChevaliers');
   });
 });
 

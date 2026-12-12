@@ -383,7 +383,7 @@ switch/stepper/bottom-sheet) · tsc strict ✓ · aucune logique métier changé
   Catalogue armes + modules ; **Changer de méta-armure + Devenir Necromancer
   TOUJOURS EN DERNIER** (LOT 1 §4 conservé, ordre vérifié par test).
 
-Garde : `v29-lot4-feuille-equipement.test.ts` (9 gardes) · **417 tests verts**
+Garde : `v29-lot4-feuille-equipement.test.ts` (7 gardes) · **417 tests verts**
 · **10 E2E verts** (scellement + achat mis à jour sur les nouveaux sous-onglets)
 · tsc strict ✓ · build ✓ · aucune modif modèle de données ni endpoint.
 
@@ -442,5 +442,45 @@ Garde : `v29-lot5-profils.test.ts` (7 gardes) · **421 tests verts** ·
   (zones/ennemis/minutes) vit en page, les jauges/PE passent par les
   actions du store existantes.
 
-Garde : `v29-mode-assaut.test.ts` (8 scénarios — chaque décision MJ a son
+Garde : `v29-mode-assaut.test.ts` (7 scénarios — chaque décision MJ a son
 test) · **428 tests verts** · **10 E2E verts** · tsc strict ✓ · build ✓.
+
+## v29 FIX DEVOPS — 6 régressions du NO-GO (relecture 2026-12-12, rapport it.1 §v29)
+
+Correspondance ligne à ligne avec le rapport :
+1. **« Qui joue ? » 0 chevalier** — `GET /api/comptes` renvoie désormais
+   `nbChevaliers` (COUNT SQL `GROUP BY account_id` dans `src/lib/db.ts` →
+   `nbChevaliersParCompte()`) ; quijoue lit cette charge (UN SEUL appel) —
+   l'ancien fetch `/api/chevaliers?accountId=` par compte tombait en
+   401 `account_required` avant tout choix → toutes les cartes à 0.
+2. **Équipement muet sur Activer/Désactiver** — le bandeau `{message}` est
+   remonté AU-DESSUS des deux sous-onglets (l'ancien n'était rendu que
+   dans l'onglet armurerie) ; rendu unique vérifié par test.
+3. **Mode Assaut : moteur contourné** — taxe de horde et danger passif
+   boss passent par `subirDegats` (recalcul `derived` + fold d'armure à
+   0 PA) — plus d'`applyDamage` + `setState` brut ; **coches en vrais
+   toggles** (clic = coche/décoche, `Math.min(max)`), carte de zone en
+   `<div role="button">` (plus de `<button>` imbriqués, plus de
+   validateDOMNesting).
+4. **Favoris string[]** — Dés : `favoris` traité comme `string[]`
+   (`includes`, `startsWith('combo:')`), `estFavori` réparé, bloc
+   « Favoris en tête » réellement rendu ; Combat : favori combo
+   `base+combo` → `setComboOverride(c.split('+')[1])` (l'ancien cast
+   direct donnait `traits['combat+force']` → nbDes NaN).
+5. **Polices** — `.font-display` consomme `var(--font-display)` et
+   `body` consomme `var(--font-body)` (Chakra Petch/Inter utilisées au
+   lieu du poids mort).
+6. **Motivations** — indexation PAR RANG (`slice(0, i).length`) +
+   remplacement SUR PLACE (plus de filter/push → plus de réordonnage,
+   le vœu du blason reste à sa place).
+7. **Divers** — portée des zones par **parcours du graphe (BFS)**
+   (`distanceZones`, plus de différence d'index) ; `taxeLeveeParEffet`
+   supprimé (dead export) ; le `//` rendu en texte visible dans la
+   Feuille est un commentaire JSX ; toasts à **auto-dismiss 4 s**
+   (`components/ui/Toast.tsx`, appliqué assaut/combat/dés/feuille/
+   accueil) ; glyphes `◈`/`☠` remplacés (risque tofu) ; compteurs
+   DEVOPS corrigés (« 7 gardes » lot 4, « 7 scénarios » assaut).
+
+Garde : `v29-fix-devops.test.ts` (16 tests — un par fix + divers) ·
+**444 tests verts** · **10 E2E verts** · tsc strict ✓ · build ✓.
+SHA corrigé pour gate devops : **voir git log (HEAD)**.

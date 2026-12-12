@@ -20,23 +20,18 @@ export default function QuiJouePage() {
   const [creation, setCreation] = useState(false);
   const [comptes, setComptes] = useState<Compte[] | null>(null); // null = chargement
   const [erreur, setErreur] = useState(''); // toast VISIBLE (hotfix : jamais de silence)
-  // v29 LOT 5 (kit) : nb de CHEVALIERS par compte — GET existant (aucun endpoint modifié)
+  // v29 fix devops : nb de chevaliers RENVOYÉ PAR GET /api/comptes (COUNT SQL) —
+  // l'ancien appel par compte à /api/chevaliers tombait en 401 avant le choix
+  // du compte (middleware account_required) → toutes les cartes affichaient 0.
   const [nbChevaliers, setNbChevaliers] = useState<Record<string, number>>({});
 
   useEffect(() => {
     fetch('/api/comptes')
       .then((r) => r.json())
-      .then((d: { comptes: Compte[] }) => {
+      .then((d: { comptes: Compte[]; nbChevaliers?: Record<string, number> }) => {
         // v29 LOT 1 §0 : masquer les comptes de test (MJ via console)
-        const visibles = d.comptes.filter((c) => !c.nom.includes('(test)'));
-        setComptes(visibles);
-        // compteur de chevaliers par compte (cartes profil du kit)
-        visibles.forEach((c) => {
-          fetch(`/api/chevaliers?accountId=${encodeURIComponent(c.id)}`)
-            .then((r) => r.json())
-            .then((f: { fiches: unknown[] }) => setNbChevaliers((prev) => ({ ...prev, [c.id]: f.fiches?.length ?? 0 })))
-            .catch(() => setNbChevaliers((prev) => ({ ...prev, [c.id]: 0 })));
-        });
+        setComptes(d.comptes.filter((c) => !c.nom.includes('(test)')));
+        setNbChevaliers(d.nbChevaliers ?? {});
       })
       .catch(() => setComptes([]));
   }, []);

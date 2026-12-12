@@ -69,10 +69,12 @@ describe('Mode Assaut — taxe de horde + zoom boss (décisions MJ)', () => {
 describe('Mode Assaut — zones + horloge (équivalent numérique du Velleda)', () => {
   it('5 zones interconnectées ; portées : même zone = contact, adjacente = moyenne, 2 = longue, 3+ = lointaine', () => {
     expect(ZONES_ASSAUT).toHaveLength(5);
-    expect(libellePorte(0, 0)).toBe('contact');
-    expect(libellePorte(0, 1)).toBe('moyenne');
-    expect(libellePorte(0, 2)).toBe('longue');
-    expect(libellePorte(0, 3)).toBe('lointaine');
+    // parcours du GRAPHE (fix devops) : Barbican → Cour (adjacente = moyenne),
+    // Barbican → Chapelle (2 zones = longue), Écuries → Donjon (3 = lointaine)
+    expect(libellePorte('barbican', 'barbican')).toBe('contact');
+    expect(libellePorte('barbican', 'cour')).toBe('moyenne');
+    expect(libellePorte('barbican', 'chapelle')).toBe('longue');
+    expect(libellePorte('ecuries', 'donjon')).toBe('lointaine');
   });
 
   it('horloge d\u2019incidents : 1 minute = 1 incident majeur (dilemmes maison)', () => {

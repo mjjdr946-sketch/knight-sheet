@@ -225,14 +225,20 @@
 
 
 /* ---------- Utilitaires maison (conservés de l'itération 1) ---------- */
+/* v29 fix devops : les 3 polices next/font sont CONSOMMÉES — l'ancien
+   'Segoe UI','Inter',system-ui téléchargeait Chakra Petch/Inter pour rien. */
 .font-display {
-  font-family: 'Segoe UI', 'Inter', system-ui, sans-serif;
+  font-family: var(--font-display), 'Segoe UI', system-ui, sans-serif;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 .safe-bottom { padding-bottom: max(0.25rem, env(safe-area-inset-bottom)); }
 .safe-top { padding-top: max(0.25rem, env(safe-area-inset-top)); }
 html, body { height: 100%; }
+/* v29 fix devops : corps de page en Inter (var --font-body) */
+body {
+  font-family: var(--font-body), 'Segoe UI', system-ui, sans-serif;
+}
 body { overscroll-behavior-y: none; }
 
 /* ---------- v28 bug 3 (QA) : conteneur GLOBALEMENT trop étroit en grand écran ----------

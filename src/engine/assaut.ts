@@ -95,11 +95,6 @@ export interface ChoixHorde {
   degatsFixes: number;
 }
 
-/** La riposte peut être LAVÉE par CHOC/PARASITAGE (« pas de riposte »). */
-export function taxeLeveeParEffet(opts: OptionsFrappe): boolean {
-  return opts.chocOuParasitage;
-}
-
 /** Dégâts fixes de la horde pour la minute — sbires restants de la zone. */
 export function degatsHorde(ciblesRestantes: number): number {
   return Math.max(0, ciblesRestantes); // 1 dégât fixe par cible encore debout (maison)
