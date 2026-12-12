@@ -21,6 +21,9 @@ export interface OptionsAttaque {
   ghostSurprise?: boolean;
   /** WARMASTER — impulsion Guerre (p.148) : +1D6 aux dégâts et violence */
   impulsionGuerre?: boolean;
+  /** v29 LOT 3 (kit) : puces OD DÉSACTIVÉES pour ce jet (estomper OD 0) —
+   * les niveaux de ces traits ne comptent plus en réussites auto. */
+  odsDesactives?: TraitId[];
 }
 export interface PreparationAttaque {
   /** Caractéristique de base du jet */
@@ -74,8 +77,12 @@ export function computeAttack(character: Character, arme: Weapon, styleId: strin
   let nbDes = character.traits[base] + (combo ? character.traits[combo] : 0);
   detail.push(`Base ${base} ${character.traits[base]} + combo ${combo ?? '—'} ${combo ? character.traits[combo] : 0} = ${nbDes} dés`);
 
-  // Réussites automatiques : OD de base + combo (+1 par niveau, p.130)
-  let reussitesAuto = overdriveNiveau(character, base) + (combo ? overdriveNiveau(character, combo) : 0);
+  // Réussites automatiques : OD de base + combo (+1 par niveau, p.130).
+  // v29 LOT 3 : les puces OD désactivées (kit — estomper OD 0) retirent
+  // leurs niveaux de ce jet.
+  const odOff = new Set(options.odsDesactives ?? []);
+  let reussitesAuto = (odOff.has(base) ? 0 : overdriveNiveau(character, base)) +
+    (combo && !odOff.has(combo) ? overdriveNiveau(character, combo) : 0);
   if (reussitesAuto > 0) detail.push(`Overdrives : +${reussitesAuto} réussites auto`);
 
   // Style Précis (p.88) : 3ᵉ caractéristique au combo, réussites auto ignorées

@@ -20,6 +20,9 @@ import { seuilEffectif } from '../../../src/engine/pnj';
 import { computeAttack, desDegatsTouche, type PreparationAttaque } from '../../../src/engine/attaque';
 import { jetComplet, jetDegats, relanceExploit, touche, type JetComplet } from '../../../src/engine/dice';
 import { formaterProfil } from '../../../src/utils/format';
+import { moyenneDegats } from '../../../src/engine/damage';
+import { reglePourEffet, REGLE_INCONNUE } from '@/data/effets-regles';
+import { Zap, X } from 'lucide-react';
 import { LIBELLES_TRAITS, LIBELLES_ASPECTS, groupesTriParAspect } from '@/data/traits';
 import type { DamageResult } from '../../../src/engine/damage';
 import type { TraitId, Weapon, SlotZone } from '@/types/character';
@@ -71,6 +74,13 @@ export default function CombatPage() {
   // Prompt v10 §2 : contrôle « Jet avec opposition » COCHÉ par défaut (sens inversé it. 9)
   // CORRECTIF it.10 §0.1 : décochée par défaut — jet libre par défaut, la cocher exige une valeur
   const [avecOpposition, setAvecOpposition] = useState(false);
+  // v29 LOT 3 (kit) : puces OD DÉSACTIVÉES, style en TIROIR, règle d'effet en
+  // feuille, résultat en BOTTOM SHEET, toast discret (jamais alert()).
+  const [odDesactives, setOdDesactives] = useState<Set<TraitId>>(new Set());
+  const [styleTiroirOuvert, setStyleTiroirOuvert] = useState(false);
+  const [regleOuverte, setRegleOuverte] = useState<{ titre: string; texte: string; page: string } | null>(null);
+  const [feuilleResultat, setFeuilleResultat] = useState(false);
+  const [toast, setToast] = useState('');
 // Prompt v11 §2 : l'Opposition n'est plus un onglet — bouton qui ouvre la vue dédiée
   const [adversaireOuvert, setAdversaireOuvert] = useState(false);
   const [diffEsprit, setDiffEsprit] = useState(2); // difficulté du test d'espoir (MJ, p.96)
@@ -113,8 +123,10 @@ export default function CombatPage() {
 
   const lancer = () => {
     if (!arme) return;
-    const p = computeAttack(character, arme, styleId, { sacrificeDes, comboTrait: comboOverride ?? undefined });
+    const p = computeAttack(character, arme, styleId, { sacrificeDes, comboTrait: comboOverride ?? undefined, odsDesactives: [...odDesactives] });
     setPrep(p);
+    // v29 LOT 3 (kit) : le résultat s'ouvre en BOTTOM SHEET
+    setFeuilleResultat(true);
     // Watchtower active : le 1er tir du tour est gratuit, les suivants
     // coûtent 1 PE chacun (FAQ p.455) — notion de tour de la session
     const watchtower = character.metaArmor.capacites.find((c) => c.id === 'watchtower');
@@ -213,12 +225,12 @@ export default function CombatPage() {
     setResultat(r);
   };
 
-  // Agonie : tirage de blessure aléatoire 2D6 (p.90-91)
+  // Agonie : tirage de blessure aléatoire 2D6 (p.90-91) — v29 LOT 3 : TOAST discret
   const tirerBlessure = () => {
     const d1 = 1 + Math.floor(Math.random() * 6);
     const d2 = 1 + Math.floor(Math.random() * 6);
     const r = tirerBlessureAgonie(d1, d2);
-    alert(r.mort ? `MORT (${r.nom})` : `Blessure : ${r.nom} — ${r.description}`);
+    setToast(r.mort ? `MORT (${r.nom})` : `Blessure : ${r.nom} — ${r.description}`);
   };
 
   // v27 §3 (recette S3) : slots occupés par les modules ACTIFS — affichage
@@ -233,45 +245,84 @@ export default function CombatPage() {
 
   return (
     <div className="space-y-5">
-      {/* ─── Valeurs défensives (lecture seule, moteur) ─────────────── */}
-      <section>
-        <div className="grid grid-cols-4 gap-1.5 text-center">
-          {[
-            { label: 'Défense', valeur: derived.defense },
-            { label: 'Réaction', valeur: derived.reaction },
-            { label: 'Init.', valeur: derived.initiative },
-            { label: 'CdF', valeur: derived.cdf },
-          ].map((s) => (
-            <div key={s.label} className="rounded-lg border border-zinc-800 bg-zinc-900/70 py-2">
-              <p className="text-xs uppercase tracking-wider text-zinc-500">{s.label}</p>
-              <p className="text-2xl font-bold text-white">{s.valeur}</p>
-            </div>
-          ))}
-        </div>
+      {/* ─── Ruban défensif — 1 ligne (kit LOT 3 : Déf/Réa/Init/CdF + mods du
+           style actif) — lecture seule, moteur ──────────────────────────── */}
+      <section className="panneau flex items-center justify-around px-2 py-1.5">
+        {[
+          { label: 'Défense', valeur: derived.defense },
+          { label: 'Réaction', valeur: derived.reaction },
+          { label: 'Init.', valeur: derived.initiative },
+          { label: 'CdF', valeur: derived.cdf },
+        ].map((s) => (
+          <span key={s.label} className="text-[11px] text-zinc-500">
+            {s.label} <b className="chiffres text-sm text-white">{s.valeur}</b>
+          </span>
+        ))}
+        {/* Mods du style actif (kit : le ruban affiche l'effet du style) */}
+        {(() => {
+          const st = STYLES_COMBAT.find((x) => x.id === styleId);
+          if (!st) return null;
+          return <span className="rounded border border-neon-cyan/40 px-1.5 py-0.5 text-[10px] text-neon-cyan">{st.bonus}{st.malus ? ` · ${st.malus}` : ''}</span>;
+        })()}
       </section>
 
-      {/* ─── Mode 1 : LE <CLASSE> ATTAQUE (it. 20 : libellé dynamique — plus de « Paladin » codé en dur) ────────────────────────────── */}
-      <section className="rounded-xl border border-neon-cyan/30 bg-zinc-900/70 p-3">
-        <h2 className="font-display mb-2 text-xs uppercase tracking-widest text-neon-cyan">⚔ Le {libelleClasse} attaque</h2>
+      {/* ─── Mode 1 : LE <CLASSE> ATTAQUE — module d'attaque hud-brackets
+           (kit v29 LOT 3, maquette « Visière Tactique Combat ») ────────── */}
+      <section className="hud-brackets space-y-2.5 border border-neon-cyan/30 bg-zinc-900/70 p-3">
+        <div className="flex items-baseline justify-between">
+          <h2 className="font-display text-xs uppercase tracking-widest text-neon-cyan">Arsenal de déploiement</h2>
+          <p className="text-[10px] text-zinc-600">Touchez un effet = règle</p>
+        </div>
 
-        {/* Arme équipée */}
-        <div className="mb-2 flex gap-1.5 overflow-x-auto pb-1">
+        {/* Cartes armes : nom + Moy. X + badges d'effets CLIQUABLES (règle en feuille) */}
+        <div className="flex gap-2 overflow-x-auto pb-1">
           {armesEquipees.map((a) => (
-            <button
+            <div
               key={a.id}
-              type="button"
-              onClick={() => { setArmeId(a.id); setJet(null); setDegatsTouche(null); }}
-              className={`min-h-[48px] shrink-0 rounded-lg border px-3 text-xs ${
-                arme?.id === a.id ? 'border-neon-cyan text-neon-cyan shadow-glow-cyan' : 'border-zinc-700 text-zinc-400'
-              }`}
+              className={`panneau shrink-0 p-2 ${arme?.id === a.id ? 'border-neon-cyan/60' : ''}`}
             >
-              {favorisArmes.includes(a.id) && <span className="mr-1">★</span>}
-              {a.nom}
-            </button>
+              <button
+                type="button"
+                onClick={() => { setArmeId(a.id); setJet(null); setDegatsTouche(null); }}
+                className={`flex min-h-[44px] items-center gap-2 text-left text-xs ${arme?.id === a.id ? 'text-neon-cyan' : 'text-zinc-300'}`}
+              >
+                {favorisArmes.includes(a.id) && <span className="text-neon-gold">★</span>}
+                <span>
+                  <b>{a.nom}</b>
+                  {/* Moyenne des dégâts (moteur pur, étiquette `Moy. X`) */}
+                  <span className="chiffres ml-1.5 rounded bg-zinc-800 px-1 text-[10px] text-zinc-300">Moy. {moyenneDegats(character, a)}</span>
+                </span>
+              </button>
+              {/* Badges d'effets — chaque badge ouvre la règle (annexe 2) */}
+              <div className="mt-1 flex flex-wrap gap-1">
+                {a.effets.slice(0, 3).map((eff) => (
+                  <button key={eff} type="button" onClick={() => setRegleOuverte(reglePourEffet(eff) ?? REGLE_INCONNUE)}
+                    className="rounded border border-zinc-700 px-1.5 py-0.5 text-[10px] text-zinc-400 active:border-neon-cyan/60 active:text-neon-cyan">
+                    {eff}
+                  </button>
+                ))}
+                {a.effets.length === 0 && <span className="text-[10px] text-zinc-600">sans effet particulier</span>}
+              </div>
+            </div>
           ))}
           {armesEquipees.length === 0 && (
             <p className="text-xs text-zinc-500">Aucune arme équipée — onglet Matériel.</p>
           )}
+        </div>
+
+        {/* Carte du style — « Changer » ouvre le TIROIR de styles (kit) */}
+        <div className="flex items-center justify-between gap-2 rounded-lg bg-zinc-950 px-2.5 py-2">
+          <div>
+            <p className="text-[10px] uppercase tracking-widest text-zinc-500">Style de combat</p>
+            <p className="text-xs text-white">{styleActif} <span className="text-[10px] text-neon-cyan">{(() => { const st = STYLES_COMBAT.find((x) => x.id === styleId); return st ? st.bonus : ''; })()}</span></p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setStyleTiroirOuvert(true)}
+            className="min-h-[44px] rounded-lg border border-neon-cyan/40 px-3 text-[11px] font-bold text-neon-cyan active:bg-neon-cyan/10"
+          >
+            Changer
+          </button>
         </div>
 
         {/* Favoris (replié par défaut — prompt v6 §3) */}
@@ -316,17 +367,22 @@ export default function CombatPage() {
           </details>
         )}
 
-        {/* Jet libre (prompt v6 §1) : pas d'opposition — le joueur compare lui-même */}
-        <label className="mb-2 flex min-h-[48px] items-center gap-2 rounded-lg bg-zinc-950 px-2 text-xs text-zinc-300">
-          {/* ops : `!e.target.checked` inversait l'état — la case ne pouvait JAMAIS
-              rester cochée, donc `jetLibre` restait vrai et « Porter les dégâts »
-              (v27 §3) était inatteignable en prod. Corrigé + test E2E dédié. */}
-          <input type="checkbox" checked={avecOpposition} onChange={(e) => setAvecOpposition(e.target.checked)} className="h-5 w-5 accent-cyan-400" />
-          Jet avec opposition (cocher pour saisir la valeur du MJ)
-        </label>
+        {/* Jet avec opposition — TOGGLE pilule custom (kit : zéro checkbox native) */}
+        <button
+          type="button"
+          role="switch"
+          aria-checked={avecOpposition}
+          onClick={() => setAvecOpposition((v) => !v)}
+          className={`flex min-h-[44px] w-full items-center gap-2 rounded-full border px-3 text-xs ${avecOpposition ? 'border-neon-cyan bg-neon-cyan/10 text-neon-cyan' : 'border-zinc-700 text-zinc-400'}`}
+        >
+          <span className={`h-5 w-9 shrink-0 rounded-full p-0.5 transition-colors ${avecOpposition ? 'bg-neon-cyan/60' : 'bg-zinc-700'}`}>
+            <span className={`block h-4 w-4 rounded-full bg-white transition-transform ${avecOpposition ? 'translate-x-4' : ''}`} />
+          </span>
+          Jet avec opposition — la valeur du MJ sert de seuil
+        </button>
 
         {/* Opposition + type (masqués si adversaire défini — son seuil prime) */}
-        <div className="mb-2 flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-2">
           <span className="text-xs text-zinc-400">
             {adversaire
               ? <>Cible : <span className="text-neon-gold">{adversaire.nom}</span>{modeMj && ' (MJ)'}</>
@@ -345,14 +401,14 @@ export default function CombatPage() {
         {!jetLibre && !adversaire && (
         <div className="mb-2 flex items-center gap-2">
           <label htmlFor="opposition" className="w-32 text-xs text-zinc-400">Opposition (MJ)</label>
-          <input
-            id="opposition"
-            type="number"
-            min={0}
-            value={opposition || ''}
-            onChange={(e) => memoriserOpposition(parseInt(e.target.value, 10) || 0, typeOpposition)}
-            className="min-h-[48px] w-20 rounded-lg border border-zinc-700 bg-zinc-950 px-2 text-center text-white"
-          />
+          {/* v29 LOT 3 (kit) : STEPPER − / valeur / + (plus d'input numérique) */}
+          <div className="flex items-center gap-1">
+            <button type="button" aria-label="Retirer 1 au seuil" onClick={() => memoriserOpposition(Math.max(0, opposition - 1), typeOpposition)}
+              className="h-12 w-12 rounded-lg border border-zinc-700 text-xl text-zinc-300 active:bg-zinc-800">−</button>
+            <span id="opposition" className="chiffres w-12 text-center text-xl font-bold text-white">{opposition}</span>
+            <button type="button" aria-label="Ajouter 1 au seuil" onClick={() => memoriserOpposition(opposition + 1, typeOpposition)}
+              className="h-12 w-12 rounded-lg border border-zinc-700 text-xl text-zinc-300 active:bg-zinc-800">+</button>
+          </div>
           {styleId === 'puissant' && (
             <label className="ml-auto flex items-center gap-1.5 text-xs text-zinc-400">
               Sacrifier
@@ -367,35 +423,81 @@ export default function CombatPage() {
         </div>
         )}
 
-        {/* v27 §3 (recette S6/S7) : choix du trait de combo — le trait de BASE
-            est grisé : un combo = 2 traits DISTINCTS (p.76-78 & 93-94). */}
+        {/* v29 LOT 3 (maquette) : COMBINAISON DU JET — « Combat + Force · p.76 »
+            Base (Arme) affichée en dur + Combo ▾ (le trait de base est grisé :
+            un combo = 2 traits DISTINCTS, p.76-78 & 93-94). */}
         {arme && (
-          <div className="mb-2 flex items-center gap-2">
-            <label htmlFor="combo-atq" className="text-xs text-zinc-400">Trait de combo</label>
-            <select
-              id="combo-atq"
-              value={comboOverride ?? 'force'}
-              onChange={(e) => setComboOverride(e.target.value as TraitId)}
-              className="min-h-[44px] flex-1 rounded-lg border border-zinc-700 bg-zinc-950 px-2 text-sm text-white"
-            >
-              {groupesTriParAspect().map((g) => (
-                <optgroup key={g.aspect} label={LIBELLES_ASPECTS[g.aspect]}>
-                  {g.traits.map((t) => (
-                    <option key={t} value={t} disabled={t === traitBase}>
-                      {LIBELLES_TRAITS[t]} ({character.traits[t]}){t === traitBase ? ' — base' : ''}
-                    </option>
+          <div className="space-y-1.5">
+            <p className="text-[10px] uppercase tracking-widest text-zinc-500">
+              Combinaison du jet — {traitBase === 'tir' ? 'Tir' : 'Combat'} + {LIBELLES_TRAITS[comboOverride ?? (arme.type === 'contact' ? 'force' : traitBase)]} · p.76
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="panneau p-2">
+                <p className="text-[10px] uppercase tracking-widest text-zinc-500">Base (Arme)</p>
+                <p className="text-sm text-white">{LIBELLES_TRAITS[traitBase]} <b className="chiffres">{character.traits[traitBase]}D</b></p>
+              </div>
+              <div className="panneau p-2">
+                <p className="text-[10px] uppercase tracking-widest text-zinc-500">Combo ▾</p>
+                <select
+                  id="combo-atq"
+                  value={comboOverride ?? (arme.type === 'contact' ? 'force' : '')}
+                  onChange={(e) => setComboOverride(e.target.value as TraitId)}
+                  className="min-h-[40px] w-full border-0 bg-transparent text-sm text-white"
+                >
+                  {groupesTriParAspect().map((g) => (
+                    <optgroup key={g.aspect} label={LIBELLES_ASPECTS[g.aspect]}>
+                      {g.traits.map((t) => (
+                        <option key={t} value={t} disabled={t === traitBase}>
+                          {LIBELLES_TRAITS[t]} ({character.traits[t]}){t === traitBase ? ' — base' : ''}
+                        </option>
+                      ))}
+                    </optgroup>
                   ))}
-                </optgroup>
-              ))}
-            </select>
+                </select>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* v29 LOT 3 (kit) : PUCES OD — diode carrée cyan + « +X auto » ;
+            un clic désactive l'OD du jet (estomper), OD 0 = puce estompée */}
+        {arme && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(() => {
+              const traitCombo = (comboOverride ?? (arme.type === 'contact' ? 'force' : null));
+              const traitsConcernes = [...new Set<TraitId>([traitBase, ...(traitCombo ? [traitCombo] : [])])];
+              const ods = character.overdrives.filter((o) => traitsConcernes.includes(o.trait));
+              if (ods.length === 0) return <span className="text-[10px] text-zinc-600">Aucun Overdrive sur ce jet</span>;
+              return ods.map((o) => {
+                const desactive = odDesactives.has(o.trait);
+                return (
+                  <button
+                    key={o.trait}
+                    type="button"
+                    onClick={() => setOdDesactives((s) => {
+                      const next = new Set(s);
+                      if (desactive) next.delete(o.trait); else next.add(o.trait);
+                      return next;
+                    })}
+                    className={`flex min-h-[44px] items-center gap-1.5 rounded-full border px-2.5 text-[11px] ${
+                      desactive ? 'border-zinc-800 text-zinc-600' : 'border-neon-cyan/60 bg-neon-cyan/10 text-neon-cyan'
+                    }`}
+                  >
+                    {/* diode carrée du kit (Overdrive) */}
+                    <span className={`h-2.5 w-2.5 ${desactive ? 'bg-zinc-700' : 'bg-neon-cyan'}`} />
+                    OD {LIBELLES_TRAITS[o.trait]} <b className="chiffres">+{desactive ? 0 : o.niveau} auto</b>
+                  </button>
+                );
+              });
+            })()}
           </div>
         )}
 
         {/* Préparation affichée avant jet */}
         {arme && (
-          <p className="mb-2 text-xs text-zinc-400">
-            {computeAttack(character, arme, styleId, { sacrificeDes, comboTrait: comboOverride ?? undefined }).nbDes} dés +{' '}
-            {computeAttack(character, arme, styleId, { sacrificeDes, comboTrait: comboOverride ?? undefined }).reussitesAuto} auto
+          <p className="text-xs text-zinc-400">
+            {computeAttack(character, arme, styleId, { sacrificeDes, comboTrait: comboOverride ?? undefined, odsDesactives: [...odDesactives] }).nbDes} dés +{' '}
+            {computeAttack(character, arme, styleId, { sacrificeDes, comboTrait: comboOverride ?? undefined, odsDesactives: [...odDesactives] }).reussitesAuto} auto
             <span className="ml-2 text-zinc-600">
               {arme.type === 'contact' ? 'Combat + Force' : 'Tir'}{comboOverride ? ` + combo ${comboOverride}` : ''} · p.76-78
               {!jetLibre && adversaire?.vitesse !== undefined
@@ -405,18 +507,46 @@ export default function CombatPage() {
           </p>
         )}
 
-        <button
-          type="button"
-          onClick={lancer}
-          disabled={!arme || (!jetLibre && !adversaire && opposition <= 0)}
-          className="min-h-[56px] w-full rounded-lg bg-neon-cyan/20 text-base font-bold uppercase tracking-widest text-neon-cyan shadow-glow-cyan disabled:opacity-40 active:bg-neon-cyan/30"
-        >
-          Lancer les dés
-        </button>
+        {/* POOL TOTAL + CTA chanfreiné (kit : « Lancer l'attaque (7D + 1) ») */}
+        {arme && (() => {
+          const prepPool = computeAttack(character, arme, styleId, { sacrificeDes, comboTrait: comboOverride ?? undefined, odsDesactives: [...odDesactives] });
+          return (
+            <>
+              <p className="text-center text-[11px] uppercase tracking-widest text-zinc-500">
+                Pool total : <b className="chiffres text-sm text-white">{prepPool.nbDes}D6</b> + <b className="chiffres text-sm text-neon-cyan">{prepPool.reussitesAuto} auto</b>
+              </p>
+              <button
+                type="button"
+                onClick={lancer}
+                disabled={!arme || (!jetLibre && !adversaire && opposition <= 0)}
+                className="bouton-primaire chanfrein min-h-[56px] w-full text-base font-bold uppercase tracking-widest disabled:opacity-40 active:brightness-90"
+              >
+                Lancer l'attaque ({prepPool.nbDes}D + {prepPool.reussitesAuto})
+              </button>
+            </>
+          );
+        })()}
 
-        {/* Résultat en grand */}
-        {jet && prep && (
-          <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} className="mt-3 space-y-2">
+
+        {/* v29 LOT 3 (kit) : RÉSULTAT EN BOTTOM SHEET — D6 pairs surlignés,
+            dégâts lancé/moyenne ; fermeture par X ou fond */}
+        {jet && prep && feuilleResultat && (
+          <motion.div
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-end justify-center bg-black/70"
+            role="dialog" aria-modal
+            onClick={() => setFeuilleResultat(false)}
+          >
+            <motion.div
+              initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }}
+              transition={{ type: 'spring', stiffness: 320, damping: 32 }}
+              className="w-full max-w-md space-y-2 rounded-t-2xl border border-zinc-700 bg-zinc-950 p-4"
+              onClick={(e) => e.stopPropagation()}
+            >
+            <div className="flex items-center justify-between">
+              <p className="text-xs uppercase tracking-widest text-zinc-500">Résultat de l'attaque</p>
+              <button type="button" aria-label="Fermer" onClick={() => setFeuilleResultat(false)} className="h-10 w-10 text-zinc-400 active:text-white"><X className="h-5 w-5" /></button>
+            </div>
             <ResultatAnime
               total={modeMj ? '???' : jet.total}
               verdict={jetLibre ? 'succes' : touche(jet.total, seuilUtilise ?? 0) ? 'succes' : 'echec'}
@@ -478,7 +608,7 @@ export default function CombatPage() {
                     onChange={(e) => setViolence(parseInt(e.target.value, 10) || 0)}
                     className="min-h-[44px] w-16 rounded border border-zinc-700 bg-zinc-950 px-1 text-center text-white"
                   />
-                  <span className="text-[11px] text-zinc-600">violence {formaterProfil(arme!.violence)} (p.89)</span>
+                <span className="text-[11px] text-zinc-600">violence {formaterProfil(arme!.violence)} (p.89) · Moy. {moyenneDegats(character, arme!)} — jet ou moyenne basse (p.89)</span>
                 </div>
                 <button
                   type="button"
@@ -512,9 +642,10 @@ export default function CombatPage() {
             </button>
             {detailVisible && (
               <div className="space-y-1 rounded-lg border border-zinc-800 bg-zinc-950 p-2 text-xs">
+                {/* v29 LOT 3 (kit) : D6 PAIRS SURLIGNÉS (réussite = dé pair) */}
                 <div className="flex flex-wrap gap-1.5">
                   {jet.des.map((d, i) => (
-                    <span key={i} className={`flex h-9 w-9 items-center justify-center rounded-lg border text-sm font-bold ${d % 2 === 0 ? 'border-neon-cyan text-neon-cyan' : 'border-zinc-700 text-zinc-400'}`}>
+                    <span key={i} className={`chiffres flex h-9 w-9 items-center justify-center border text-sm font-bold ${d % 2 === 0 ? 'border-neon-cyan bg-neon-cyan/15 text-neon-cyan' : 'border-zinc-700 text-zinc-400'}`}>
                       {d}
                     </span>
                   ))}
@@ -524,56 +655,14 @@ export default function CombatPage() {
                 ))}
               </div>
             )}
+            </motion.div>
           </motion.div>
         )}
       </section>
 
-      {/* ─── Style de combat (p.87-89) ─────────────────────────────── */}
-      <section>
-        <div className="mb-1 flex items-baseline justify-between">
-          <h2 className="font-display text-xs uppercase tracking-widest text-zinc-500">Style de combat</h2>
-          <span className="text-xs text-neon-cyan">{styleActif}</span>
-        </div>
-        {/* Prompt v16 §1 : favoris (★) en tête de liste */}
-        <div className="flex gap-1.5 overflow-x-auto pb-1">
-          {[...STYLES_COMBAT].sort((a, b) =>
-            Number(favoris.includes(`style:${b.id}`)) - Number(favoris.includes(`style:${a.id}`)),
-          ).map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              onClick={() => declarerStyle(s.id)}
-              className={`min-h-[48px] shrink-0 rounded-lg border px-3 text-xs ${
-                styleActif === s.nom ? 'border-neon-cyan text-neon-cyan shadow-glow-cyan' : 'border-zinc-700 text-zinc-400'
-              }`}
-            >
-              {favoris.includes(`style:${s.id}`) && <span className="mr-1">★</span>}
-              {s.nom}
-            </button>
-          ))}
-          <button
-            type="button"
-            aria-label="Basculer le favori du style actif"
-            onClick={() => basculerFavori(`style:${styleId}`)}
-            className={`min-h-[48px] shrink-0 rounded-lg border px-3 text-sm ${
-              favoris.includes(`style:${styleId}`) ? 'border-neon-gold text-neon-gold' : 'border-zinc-700 text-zinc-500'
-            }`}
-          >
-            ★
-          </button>
-        </div>
-        {/* Drill-down : texte descriptif du style actif (avantages/inconvénients, p.87-89) */}
-        {(() => {
-          const style = STYLES_COMBAT.find((s) => s.id === styleId);
-          if (!style) return null;
-          return (
-            <p className="mt-1 rounded-lg border border-zinc-800 bg-zinc-950 p-2 text-[11px] text-zinc-400">
-              <span className="text-neon-cyan">Bonus : {style.bonus}</span>
-              {style.malus && <span className="block text-red-400/80">Malus : {style.malus}</span>}
-            </p>
-          );
-        })()}
-      </section>
+      {/* ─── v29 LOT 3 (kit) : la section « Style de combat » autonome est
+           RETIRÉE — le style vit dans la carte du module d'attaque avec
+           un tiroir « Changer » (favoris en tête). ───────────────────── */}
 
       {/* ─── Héroïsme rapide (p.96-97) — v28 E4 : le bloc « tours » est
            supprimé (le suivi de tour reste interne au store, Reset combat
@@ -614,7 +703,7 @@ export default function CombatPage() {
                   const reussites = des.filter((d) => d % 2 === 0).length;
                   const succes = reussites > diffEsprit;
                   const r = testerEspoir(succes, 1 + Math.floor(Math.random() * 6));
-                  alert(`${succes ? '✓ Réussite' : '✗ Échec'} (${reussites} réussites sur ${des.length} dés vs ${diffEsprit}) — ${r.perte} Espoir perdus (p.96).`);
+                  setToast(`${succes ? '✓ Réussite' : '✗ Échec'} (${reussites} réussites sur ${des.length} dés vs ${diffEsprit}) — ${r.perte} Espoir perdus (p.96).`);
                 }}
                 className="min-h-[48px] flex-1 rounded-lg bg-neon-gold/15 text-xs font-bold text-neon-gold active:bg-neon-gold/25"
               >
@@ -624,14 +713,14 @@ export default function CombatPage() {
             <div className="flex gap-1.5">
               <button
                 type="button"
-                onClick={() => { const r = testerEspoir(true, 1 + Math.floor(Math.random() * 6)); alert(`Réussite : aucune perte (${r.perte} Espoir perdus).`); }}
+                onClick={() => { const r = testerEspoir(true, 1 + Math.floor(Math.random() * 6)); setToast(`Réussite : aucune perte (${r.perte} Espoir perdus).`); }}
                 className="min-h-[48px] flex-1 rounded-lg bg-neon-cyan/15 text-xs text-neon-cyan active:bg-neon-cyan/25"
               >
                 Réussite
               </button>
               <button
                 type="button"
-                onClick={() => { const r = testerEspoir(false, 1 + Math.floor(Math.random() * 6)); alert(`Échec : −${r.perte} Espoir (1D6, p.96).`); }}
+                onClick={() => { const r = testerEspoir(false, 1 + Math.floor(Math.random() * 6)); setToast(`Échec : −${r.perte} Espoir (1D6, p.96).`); }}
                 className="min-h-[48px] flex-1 rounded-lg bg-red-900/40 text-xs text-red-300 active:bg-red-900/60"
               >
                 Échec (−1D6)
@@ -651,7 +740,7 @@ export default function CombatPage() {
               key={u.usage}
               type="button"
               disabled={character.jauges.heroisme.current < 1}
-              onClick={() => { const r = utiliserHeroisme(u.usage); if (r.ok) alert(r.effet); else alert(r.raison); }}
+              onClick={() => { const r = utiliserHeroisme(u.usage); setToast(r.ok ? (r.effet ?? '') : (r.raison ?? '')); }}
               className="flex min-h-[48px] w-full items-center justify-between rounded-lg border border-zinc-800 bg-zinc-950 px-2.5 text-left text-xs disabled:opacity-40"
             >
               <span className="text-zinc-200">{u.nom}</span>
@@ -677,15 +766,28 @@ export default function CombatPage() {
               className="min-h-[48px] w-20 rounded-lg border border-zinc-700 bg-zinc-950 px-2 text-center text-white"
             />
           </div>
+          {/* v29 LOT 3 (kit) : toggles pilule custom — zéro checkbox native OS */}
           <div className="grid grid-cols-2 gap-2 text-xs">
-            <label className="flex min-h-[48px] items-center gap-2 rounded-lg bg-zinc-950 px-2">
-              <input type="checkbox" checked={ignoreCdF} onChange={(e) => setIgnoreCdF(e.target.checked)} className="h-5 w-5 accent-cyan-400" />
+            <button
+              type="button" role="switch" aria-checked={ignoreCdF}
+              onClick={() => setIgnoreCdF((v) => !v)}
+              className={`flex min-h-[48px] items-center gap-2 rounded-full border px-2.5 ${ignoreCdF ? 'border-neon-cyan bg-neon-cyan/10 text-neon-cyan' : 'border-zinc-700 text-zinc-400'}`}
+            >
+              <span className={`h-4 w-7 shrink-0 rounded-full p-0.5 ${ignoreCdF ? 'bg-neon-cyan/60' : 'bg-zinc-700'}`}>
+                <span className={`block h-3 w-3 rounded-full bg-white transition-transform ${ignoreCdF ? 'translate-x-3' : ''}`} />
+              </span>
               Ignore CdF
-            </label>
-            <label className="flex min-h-[48px] items-center gap-2 rounded-lg bg-zinc-950 px-2">
-              <input type="checkbox" checked={ignoreArmure} onChange={(e) => setIgnoreArmure(e.target.checked)} className="h-5 w-5 accent-cyan-400" />
+            </button>
+            <button
+              type="button" role="switch" aria-checked={ignoreArmure}
+              onClick={() => setIgnoreArmure((v) => !v)}
+              className={`flex min-h-[48px] items-center gap-2 rounded-full border px-2.5 ${ignoreArmure ? 'border-neon-cyan bg-neon-cyan/10 text-neon-cyan' : 'border-zinc-700 text-zinc-400'}`}
+            >
+              <span className={`h-4 w-7 shrink-0 rounded-full p-0.5 ${ignoreArmure ? 'bg-neon-cyan/60' : 'bg-zinc-700'}`}>
+                <span className={`block h-3 w-3 rounded-full bg-white transition-transform ${ignoreArmure ? 'translate-x-3' : ''}`} />
+              </span>
               Ignore armure
-            </label>
+            </button>
             <label className="flex min-h-[48px] items-center gap-2 rounded-lg bg-zinc-950 px-2">
               Perce armure
               <input type="number" min={0} value={perceArmure || ''} onChange={(e) => setPerceArmure(parseInt(e.target.value, 10) || 0)} className="w-16 rounded border border-zinc-700 bg-zinc-950 px-1 text-center text-white" />
@@ -899,6 +1001,60 @@ export default function CombatPage() {
       >
         Reset combat (retour Camelot)
       </button>
+
+      {/* ─── v29 LOT 3 (kit) : TIROIRS & FEUILLES du module ─────────────── */}
+      {/* Tiroir du style de combat — favoris en tête, réglage en Bottom Sheet */}
+      {styleTiroirOuvert && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70" role="dialog" aria-modal onClick={() => setStyleTiroirOuvert(false)}>
+          <div className="w-full max-w-md space-y-2 rounded-t-2xl border border-zinc-700 bg-zinc-950 p-4" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between">
+              <p className="text-xs uppercase tracking-widest text-zinc-500">Style de combat (p.87-89)</p>
+              <button type="button" aria-label="Fermer" onClick={() => setStyleTiroirOuvert(false)} className="h-10 w-10 text-zinc-400 active:text-white"><X className="h-5 w-5" /></button>
+            </div>
+            {[...STYLES_COMBAT].sort((a, b) =>
+              Number(favoris.includes(`style:${b.id}`)) - Number(favoris.includes(`style:${a.id}`)),
+            ).map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => { declarerStyle(s.id); setStyleTiroirOuvert(false); setToast(`Style déclaré : ${s.nom}`); }}
+                className={`min-h-[48px] w-full rounded-lg border px-2.5 text-left text-xs ${styleActif === s.nom ? 'border-neon-cyan text-neon-cyan' : 'border-zinc-800 text-zinc-300'}`}
+              >
+                <b>{favoris.includes(`style:${s.id}`) ? '★ ' : ''}{s.nom}</b>
+                <span className="block text-[11px] text-zinc-500">{s.bonus}{s.malus ? ` · ${s.malus}` : ''}</span>
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => { basculerFavori(`style:${styleId}`); setToast(favoris.includes(`style:${styleId}`) ? 'Favori retiré' : 'Favori ajouté'); }}
+              className="min-h-[48px] w-full rounded-lg border border-neon-gold/40 text-xs text-neon-gold"
+            >
+              {favoris.includes(`style:${styleId}`) ? '★ Retirer le favori du style actif' : '☆ Ajouter le style actif aux favoris'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Feuille de RÈGLE d'effet (« Touchez un effet = règle » — annexe 2) */}
+      {regleOuverte && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70" role="dialog" aria-modal onClick={() => setRegleOuverte(null)}>
+          <div className="w-full max-w-md space-y-2 rounded-t-2xl border border-zinc-700 bg-zinc-950 p-4" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between">
+              <p className="font-display text-sm text-neon-cyan">{regleOuverte.titre}</p>
+              <button type="button" aria-label="Fermer" onClick={() => setRegleOuverte(null)} className="h-10 w-10 text-zinc-400 active:text-white"><X className="h-5 w-5" /></button>
+            </div>
+            <p className="text-sm leading-relaxed text-zinc-300">{regleOuverte.texte}</p>
+            <p className="text-[11px] text-zinc-600">{regleOuverte.page}</p>
+          </div>
+        </div>
+      )}
+
+      {/* TOAST discret (kit : jamais alert()) — s'efface seul */}
+      {toast && (
+        <button type="button" onClick={() => setToast('')} className="fixed inset-x-4 bottom-24 z-50 rounded-lg border border-zinc-700 bg-zinc-950/95 px-3 py-2.5 text-left text-xs text-zinc-200 shadow-xl lg:bottom-6" role="status">
+          {toast}
+        </button>
+      )}
     </div>
   );
 }

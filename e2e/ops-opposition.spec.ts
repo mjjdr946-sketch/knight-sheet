@@ -28,21 +28,24 @@ test('ops — opposition cochable → « Porter les dégâts » s’arme sur une
 
   await page.goto('/personnage/combat');
 
-  // ── 1. La case se coche vraiment (KO historique : elle se décochait toute seule)
-  const labelOpposition = page.locator('label').filter({ hasText: 'Jet avec opposition' });
-  const caseOpposition = labelOpposition.locator('input[type=checkbox]');
-  await caseOpposition.check();
-  await expect(caseOpposition, 'la case « Jet avec opposition » doit rester cochée').toBeChecked();
+  // ── 1. v29 LOT 3 : le switch pilule se coche vraiment (KO historique :
+  //     case native jamais cochée — remplacée par role="switch")
+  const switchOpposition = page.getByRole('switch', { name: /Jet avec opposition/ });
+  await switchOpposition.click();
+  await expect(switchOpposition, 'le switch « Jet avec opposition » doit rester coché').toHaveAttribute('aria-checked', 'true');
 
-  // ── 2. Le champ d'opposition du MJ apparaît alors
-  const champOpposition = page.locator('#opposition');
-  await expect(champOpposition).toBeVisible();
-  await champOpposition.fill('1');
+  // ── 2. Le STEPPER d'opposition du MJ apparaît alors (v29 LOT 3 : − / valeur / +)
+  const valeurOpposition = page.locator('#opposition');
+  await expect(valeurOpposition).toBeVisible();
+  const plus = page.getByRole('button', { name: 'Ajouter 1 au seuil' });
+  await plus.click(); // 0 → 1
+  await expect(valeurOpposition).toHaveText('1');
 
   // ── 3. Un jet de touche arme le bouton « Porter les dégâts »
   let arme = false;
   for (let essai = 0; essai < 10 && !arme; essai++) {
-    await page.getByRole('button', { name: 'Lancer les dés' }).click();
+    await page.getByRole('button', { name: /Lancer l'attaque/ }).click();
+    // v29 LOT 3 : le résultat s'ouvre en BOTTOM SHEET — les contrôles y vivent
     arme = await page
       .getByRole('button', { name: 'Porter les dégâts' })
       .isVisible()

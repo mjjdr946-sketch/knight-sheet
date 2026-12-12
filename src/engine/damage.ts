@@ -4,8 +4,19 @@
  * Toutes les fonctions sont pures : elles retournent les nouvelles jauges,
  * sans jamais muter le personnage d'entrée.
  */
-import type { Character } from '../types/character';
+import type { Character, Weapon } from '../types/character';
 import { computeCdF } from './stats';
+
+/**
+ * v29 LOT 3 (kit UI/UX) — Moyenne des dégâts d'une arme (étiquette `Moy. X`
+ * des cartes de l'Arsenal de déploiement). PUR : 3,5 par D6 (moyenne d'un
+ * dé6, p.89) + bonus fixe (+ Force pour les armes de contact, annexe dégâts).
+ */
+export function moyenneDegats(character: Character, arme: Weapon): number {
+  const bonusBase = typeof arme.degats.bonus === 'number' ? arme.degats.bonus : 0;
+  const bonusForce = arme.type === 'contact' ? character.traits.force : 0;
+  return Math.round(arme.degats.nombre * 3.5 + bonusBase + bonusForce);
+}
 
 export interface DamageInput {
   /** Score de dégâts subis (un jet ou la moyenne basse du livre, règle p.89) */

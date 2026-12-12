@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Onglet 🎲 Dés (prompt v8 livrable 3) — jets de combo génériques.
+ * Onglet Dés (prompt v8 livrable 3) — jets de combo génériques.
  * 2 traits + OD inclus ; difficulté libre ; exploit/échec critique détectés.
  * Toucher = réussites strictement > difficulté (mécanique p.76-78).
  */
@@ -12,6 +12,7 @@ import { useCharacterStore } from '@/store/characterStore';
 import ResultatAnime, { useCinematique } from '../../../components/ui/ResultatAnime';
 import { LIBELLES_TRAITS, LIBELLES_ASPECTS, groupesTriParAspect, traitsTriParAspect } from '@/data/traits';
 import type { TraitId } from '@/types/character';
+import { Vibrate } from 'lucide-react';
 
 interface JetResultat {
   des: number[];
@@ -64,6 +65,15 @@ export default function DesPage() {
     </select>
   );
   const [difficulte, setDifficulte] = useState(2);
+  // v29 LOT 3 (kit) : FAVORIS EN TÊTE — les combos favorisés (★) se rechargent
+  // d'un tap ; toast discret (jamais alert()).
+  const [toast, setToast] = useState('');
+  const favorisCombos = Object.keys(favoris)
+    .filter((k) => k.startsWith('combo:'))
+    .map((k) => {
+      const [b, c] = k.slice(6).split('+');
+      return { id: k, base: b, combo: c } as { id: string; base: TraitId; combo: TraitId };
+    });
   const [resultat, setResultat] = useState<JetResultat | null>(null);
   const [cinematique] = useCinematique();
   const [historique, setHistorique] = useState<string[]>([]);
@@ -107,6 +117,22 @@ export default function DesPage() {
     <main className="mx-auto max-w-md lg:max-w-2xl space-y-4 px-3 pb-24 pt-4">
       <h1 className="font-display text-xl text-neon-cyan">Jets de dés</h1>
 
+      {/* v29 LOT 3 (kit) : FAVORIS EN TÊTE — 1 tap recharge le combo */}
+      {favorisCombos.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {favorisCombos.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => { changerBase(f.base as TraitId); setCombo(f.combo as TraitId); setToast(`Favori chargé : ${f.base} + ${f.combo}`); }}
+              className="min-h-[44px] rounded-full border border-neon-gold/40 px-2.5 text-[11px] text-neon-gold"
+            >
+              ★ {LIBELLES_TRAITS[f.base as TraitId]} + {LIBELLES_TRAITS[f.combo as TraitId]}
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="grid grid-cols-2 gap-2">
         <div>
           <label className="mb-1 block text-xs uppercase tracking-widest text-zinc-500">Base</label>
@@ -118,37 +144,49 @@ export default function DesPage() {
         </div>
       </div>
 
-      <div className="flex items-center gap-2">
+      {/* v29 LOT 3 (kit) : STEPPER difficulté − / valeur / + */}
+      <div className="flex items-center justify-between">
         <label className="text-xs uppercase tracking-widest text-zinc-500">Difficulté (réussites à dépasser)</label>
-        <input type="number" min={0} max={12} value={difficulte} onChange={(e) => setDifficulte(Number(e.target.value) || 0)} className="min-h-[48px] w-20 rounded-lg border border-zinc-700 bg-zinc-950 px-2 text-sm text-white" />
+        <div className="flex items-center gap-1">
+          <button type="button" aria-label="Retirer 1 à la difficulté" onClick={() => setDifficulte((d) => Math.max(0, d - 1))} className="h-12 w-12 rounded-lg border border-zinc-700 text-xl text-zinc-300 active:bg-zinc-800">−</button>
+          <span className="chiffres w-10 text-center text-xl font-bold text-white">{difficulte}</span>
+          <button type="button" aria-label="Ajouter 1 à la difficulté" onClick={() => setDifficulte((d) => Math.min(12, d + 1))} className="h-12 w-12 rounded-lg border border-zinc-700 text-xl text-zinc-300 active:bg-zinc-800">+</button>
+        </div>
       </div>
 
       {(character.overdrives.filter((o) => o.trait === base || o.trait === combo).length > 0) && (
         <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-2">
           <p className="mb-1 text-[11px] uppercase tracking-widest text-zinc-600">Overdrives actives sur ce jet (p.130)</p>
+          {/* v29 LOT 3 (kit) : PUCES OD — diode carrée, clic = bascule, OD 0 estompée */}
           <div className="flex flex-wrap gap-2">
             {['OD ' + base, 'OD ' + combo].filter((v, i, arr) => arr.indexOf(v) === i).map((label) => {
               const trait = label.slice(3) as typeof base;
+              const niveauOD = character.overdrives.filter((o) => o.trait === trait).reduce((a, o) => a + o.niveau, 0);
+              const desactive = odsDesactives.has(trait);
               return (
-                <label key={label} className="flex items-center gap-1.5 text-xs text-zinc-300">
-                  <input
-                    type="checkbox"
-                    checked={!odsDesactives.has(trait)}
-                    onChange={(e) => setOdsDesactives((s) => {
-                      const next = new Set(s);
-                      if (e.target.checked) next.delete(trait); else next.add(trait);
-                      return next;
-                    })}
-                  />
-                  {label} ({character.overdrives.filter((o) => o.trait === trait).reduce((a, o) => a + o.niveau, 0)} réussites)
-                </label>
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => setOdsDesactives((s) => {
+                    const next = new Set(s);
+                    if (desactive) next.delete(trait); else next.add(trait);
+                    return next;
+                  })}
+                  className={`flex min-h-[44px] items-center gap-1.5 rounded-full border px-2.5 text-[11px] ${
+                    desactive || niveauOD === 0 ? 'border-zinc-800 text-zinc-600' : 'border-neon-cyan/60 bg-neon-cyan/10 text-neon-cyan'
+                  }`}
+                >
+                  <span className={`h-2.5 w-2.5 ${desactive || niveauOD === 0 ? 'bg-zinc-700' : 'bg-neon-cyan'}`} />
+                  {label} <b className="chiffres">+{desactive ? 0 : niveauOD} réussites</b>
+                </button>
               );
             })}
           </div>
         </div>
       )}
 
-      <button type="button" onClick={lancer} className="min-h-[48px] w-full rounded-lg bg-neon-cyan/20 text-base font-bold text-neon-cyan shadow-glow-cyan active:bg-neon-cyan/30">
+      {/* v29 LOT 3 (kit) : CTA chanfreinée (Or Camelot plein) */}
+      <button type="button" onClick={lancer} className="bouton-primaire chanfrein min-h-[56px] w-full text-base font-bold uppercase tracking-widest active:brightness-90">
         LANCER {character.traits[base] + character.traits[combo]} dés
       </button>
       <div className="flex gap-2">
@@ -157,10 +195,10 @@ export default function DesPage() {
         </button>
         <button
           type="button"
-          onClick={async () => { const ok = await activerGyroscope(); setSecousseOk(ok); alert(ok ? 'Secousse activée — secouez pour lancer 🎲' : 'Gyroscope indisponible sur cet appareil'); }}
+          onClick={async () => { const ok = await activerGyroscope(); setSecousseOk(ok); setToast(ok ? 'Secousse activée — secouez pour lancer' : 'Gyroscope indisponible sur cet appareil'); }}
           className="min-h-[48px] flex-1 rounded-lg border border-zinc-700 text-xs text-zinc-400 active:bg-zinc-800"
         >
-          {secousseOk ? '📳 Secousse activée' : '📳 Secouer pour lancer'}
+          <Vibrate className="h-4 w-4" strokeWidth={2} aria-hidden /> {secousseOk ? 'Secousse activée' : 'Secouer pour lancer'}
         </button>
       </div>
 
@@ -191,6 +229,13 @@ export default function DesPage() {
           {resultat.exploit && <p className="mt-1 text-sm font-bold text-neon-gold">EXPLOIT — relance (p.77)</p>}
           {resultat.echecCritique && <p className="mt-1 text-sm font-bold text-red-400">ÉCHEC CRITIQUE (p.77)</p>}
         </ResultatAnime>
+      )}
+
+      {/* v29 LOT 3 (kit) : TOAST discret — jamais alert() */}
+      {toast && (
+        <button type="button" onClick={() => setToast('')} className="fixed inset-x-4 bottom-24 z-50 rounded-lg border border-zinc-700 bg-zinc-950/95 px-3 py-2.5 text-left text-xs text-zinc-200 shadow-xl" role="status">
+          {toast}
+        </button>
       )}
 
       {historique.length > 0 && (

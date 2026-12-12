@@ -315,3 +315,45 @@ référence de persistance.
   /personnage/equipement.
 - Garde : `v29-lot2-visiere-fondations.test.ts` (10 gardes) remplace la garde
   CRT v28 (`v28-e9-design-crt.test.ts` SUPPRIMÉ — Direction A purgée).
+
+## v29 LOT 3 — Combat + Dés (kit, maquette « Visière Tactique Combat »)
+
+**Combat — module d'attaque hud-brackets :**
+- Ruban défensif 1 ligne : Déf / Réa / Init / CdF + badge mods du style actif.
+- Cartes armes de l'« Arsenal de déploiement » : nom + étiquette **`Moy. X`**
+  (moteur pur `moyenneDegats()` : 3,5/D6 + bonus fixe + Force si contact) +
+  **badges d'effets CLIQUABLES** → feuille de RÈGLE (annexe 2, p.414+ :
+  perce armure, pénétrant, choc, parasitage, dispersion, ultraviolence,
+  lourd, deux mains, grenade, chevrotine, accurate, volatil — dictionnaire
+  `src/data/effets-regles.ts`).
+- **Style en TIROIR** : carte « Style de combat » + bouton Changer → bottom
+  sheet (favoris ★ en tête, bonus/malus affichés) — la section autonome est
+  retirée.
+- Combinaison du jet : Base (Arme) en dur + **Combo ▾** (2 slots, trait de
+  base grisé — 2 traits DISTINCTS p.76-78 conservés).
+- **Switch opposition** pilule custom (zéro checkbox native) + **STEPPER**
+  − / valeur / + pour le seuil MJ (zéro input numérique).
+- **Puces OD** : diode carrée cyan + `+X auto`, clic = désactive pour le jet —
+  moteur étendu `computeAttack({ odsDesactives })` (pure) ; OD 0 = estompée.
+- **POOL TOTAL : XD6 + N auto** → CTA **chanfreinée** Or Camelot « Lancer
+  l'attaque (XD + N) ».
+- **Résultat en BOTTOM SHEET** : D6 **pairs SURLIGNÉS**, Touche/Rate, relance
+  exploit, Porter les dégâts (violence) + **dégâts lancé/moyenne**
+  (« jet ou moyenne basse p.89 »).
+- TOAST discret partout (jamais alert()) — blessure agonie, test d'espoir,
+  usages héroïsme ; encaissement : toggles pilule custom.
+- Moteur pur étendu (aucune règle changée) : `moyenneDegats`, option
+  `odsDesactives` sur `computeAttack`, dictionnaire `effets-regles`.
+
+**Dés :**
+- **Favoris EN TÊTE** : les combos ★ se rechargent d'un tap (base + combo).
+- Slots BASE / COMBO conservés (trait de base grisé).
+- **Stepper difficulté** − / valeur / + (max 12).
+- **Puces OD** : diode carrée, bascule au clic, **OD 0 estompée**.
+- **« Secouer pour lancer »** : icône vectorielle Lucide `Vibrate` (zéro émoji)
+  + toast discret (plus d'alert()).
+- CTA lancer : chanfrein Or Camelot plein.
+
+Garde : `v29-lot3-combat-des.test.ts` (13 gardes + 3 scénarios moteur) ·
+**410 tests verts** · **10 E2E verts** (ops-opposition mis à jour sur le
+switch/stepper/bottom-sheet) · tsc strict ✓ · aucune logique métier changée.
