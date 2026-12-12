@@ -22,7 +22,8 @@ import { jetComplet, jetDegats, relanceExploit, touche, type JetComplet } from '
 import { formaterProfil } from '../../../src/utils/format';
 import { moyenneDegats } from '../../../src/engine/damage';
 import { reglePourEffet, REGLE_INCONNUE } from '@/data/effets-regles';
-import { Zap, X } from 'lucide-react';
+import { Zap, X, Skull } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import { LIBELLES_TRAITS, LIBELLES_ASPECTS, groupesTriParAspect } from '@/data/traits';
 import type { DamageResult } from '../../../src/engine/damage';
 import type { TraitId, Weapon, SlotZone } from '@/types/character';
@@ -38,6 +39,7 @@ const ZONES: { id: SlotZone; nom: string }[] = [
 ];
 
 export default function CombatPage() {
+  const router = useRouter();
   const character = useCharacterStore((s) => s.character);
   // IT. 20 §1 : le libellé de classe vient de la méta-armure RÉELLE (jamais codé en dur)
   const libelleClasse = character.metaArmor.modele.charAt(0).toUpperCase() + character.metaArmor.modele.slice(1);
@@ -993,7 +995,16 @@ export default function CombatPage() {
         </>
       )}
 
-{/* ─── Reset combat ───────────────────────────────────────────── */}
+      {/* ─── MODE ASSAUT (règles maison) — gestion de masse de la horde ── */}
+      <button
+        type="button"
+        onClick={() => router.push('/personnage/assaut')}
+        className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg border border-amber-700/50 text-xs font-semibold uppercase tracking-widest text-amber-400 active:bg-amber-900/20"
+      >
+        <Skull className="h-4 w-4" aria-hidden /> Mode Assaut (gestion de masse)
+      </button>
+
+      {/* ─── Reset combat ───────────────────────────────────────────── */}
       <button
         type="button"
         onClick={() => resetCombat()}

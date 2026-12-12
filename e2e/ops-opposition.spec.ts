@@ -42,15 +42,19 @@ test('ops — opposition cochable → « Porter les dégâts » s’arme sur une
   await expect(valeurOpposition).toHaveText('1');
 
   // ── 3. Un jet de touche arme le bouton « Porter les dégâts »
+  // (v29 LOT 3 : le résultat s'ouvre en BOTTOM SHEET — le refermer entre les
+  // réessais, sinon la modale intercepte le clic suivant)
   let arme = false;
   for (let essai = 0; essai < 10 && !arme; essai++) {
     await page.getByRole('button', { name: /Lancer l'attaque/ }).click();
-    // v29 LOT 3 : le résultat s'ouvre en BOTTOM SHEET — les contrôles y vivent
     arme = await page
       .getByRole('button', { name: 'Porter les dégâts' })
       .isVisible()
       .catch(() => false);
-    if (!arme) await page.waitForTimeout(300);
+    if (!arme) {
+      await page.getByRole('button', { name: 'Fermer' }).click().catch(() => { /* pas de feuille ouverte */ });
+      await page.waitForTimeout(300);
+    }
   }
   expect(arme, '« Porter les dégâts » doit apparaître sur une touche (10 jets vs opposition 1)').toBe(true);
 

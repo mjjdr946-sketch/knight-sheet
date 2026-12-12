@@ -411,3 +411,36 @@ Garde : `v29-lot4-feuille-equipement.test.ts` (9 gardes) · **417 tests verts**
 
 Garde : `v29-lot5-profils.test.ts` (7 gardes) · **421 tests verts** ·
 **10 E2E verts** · tsc strict ✓ · build ✓ · aucun endpoint ni modèle modifié.
+
+## v29 LOT 6 — PAGE « MODE ASSAUT » (règles maison NunnuN, brief §4) — REFONTE v29 COMPLÈTE
+
+- **Moteur pur** `src/engine/assaut.ts` + données `src/data/assaut.ts` :
+  touches → coches (1 touche standard = 1 coche), +1 coche en **OU**
+  (décision MJ : Moy. ≥ 25 OU 3+ excédentaires OU effet lourd),
+  **immunité des LOURDS** ignorée avec perce-armure, effets simplifiés
+  (dispersion/ultraviolence → sbire voisin auto · choc/parasitage →
+  pas de riposte), taxe de horde = 1 dégât fixe par cible debout.
+- **Page /personnage/assaut** (entrée : bouton ⚔ Combat) :
+  - **Timeline de 5 minutes** (1 tour = 1 minute) + **horloge
+    d'incidents** : 1 minute = 1 incident majeur (5 dilemmes maison) ;
+  - **Carte des 5 zones interconnectées** avec équivalences de portée
+    (même zone = contact · adjacente = moyenne · 2 = longue · 3+ =
+    lointaine) ; **ennemis en coches** [ ] / [ ][ ] / [ ][ ][ ]
+    (sbire/moyen/lourd), cochées/barrées au tap ;
+  - **Module de frappe hud-brackets** : arme équipée réelle + cible,
+    jet RÉEL via computeAttack + jetComplet (difficulté de masse 2),
+    résultat en **bottom sheet** → bouton « Marquer X coche(s) »
+    (moteur pur touchesVersCoches — zéro calcul dans le composant) ;
+  - **Fin de minute : taxe de horde en CHOIX DU JOUEUR** (décision MJ) —
+    encaisser (applyDamage moteur : CdF absorbe le reste) **ou**
+    esquiver (2 PE via depenserPEUsage) ;
+  - **Zoom avant boss** : toggle danger passif −5 PA par minute
+    (zones non nettoyées) + bouton « Règles complètes » → ⚔ Combat ;
+  - microcopie : coûts PE/OD **une fois par minute**, AUCUNE action
+    mineure (décision MJ) ; toast discret, jamais alert().
+- Zéro modif de modèle de données ni d'endpoint : l'état de la table
+  (zones/ennemis/minutes) vit en page, les jauges/PE passent par les
+  actions du store existantes.
+
+Garde : `v29-mode-assaut.test.ts` (8 scénarios — chaque décision MJ a son
+test) · **428 tests verts** · **10 E2E verts** · tsc strict ✓ · build ✓.
